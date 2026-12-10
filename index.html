@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d4a39" />
+    <meta name="description" content="Patatina's Christmas gift workshop: design a custom mechanical keyboard from real EU &amp; German shops." />
     <title>Patatina's Dream Keyboard</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -39,24 +41,24 @@
         <div class="stage-top">
           <div class="stage-controls-left">
             <div class="segmented" role="group" aria-label="Keyboard layout">
-              <button type="button" data-layout-mode="ISO-DE" class="is-active">ISO-DE (QWERTZ)</button>
-              <button type="button" data-layout-mode="ANSI">ANSI (QWERTY)</button>
+              <button type="button" data-layout-mode="ISO-DE" class="is-active" aria-pressed="true">ISO-DE (QWERTZ)</button>
+              <button type="button" data-layout-mode="ANSI" aria-pressed="false">ANSI (QWERTY)</button>
             </div>
             <div class="segmented" role="group" aria-label="Preview mode">
-              <button type="button" data-stage-mode="keyboard" class="is-active">⌨️ 2D Preview</button>
-              <button type="button" data-stage-mode="moodboard">🖼️ Photos</button>
+              <button type="button" data-stage-mode="keyboard" class="is-active" aria-pressed="true">⌨️ 2D Preview</button>
+              <button type="button" data-stage-mode="moodboard" aria-pressed="false">🖼️ Photos</button>
             </div>
           </div>
 
           <div class="stage-controls-right">
-            <button class="btn-secondary" id="muteSoundBtn" type="button">🔊 Sound On</button>
+            <button class="btn-secondary" id="muteSoundBtn" type="button" aria-pressed="false">🔊 Sound On</button>
           </div>
         </div>
 
         <div class="stage-meta" id="stageMetaBadges"></div>
 
         <div class="keyboard-stage-body">
-          <div id="keyboardCanvasWrap" style="width: 100%;"></div>
+          <div id="keyboardCanvasWrap" class="keyboard-canvas-wrap"></div>
           <div id="moodboardWrap" class="moodboard-wrap" hidden></div>
         </div>
 
@@ -66,11 +68,15 @@
             id="typingTestInput"
             class="typing-input"
             placeholder="Tap keys or type here, Micetta…"
+            aria-label="Typing test: type here to hear your switches"
             autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
           />
         </div>
 
-        <div id="compatBanner" class="compat-banner" hidden></div>
+        <div id="compatBanner" class="compat-banner" role="status" aria-live="polite" hidden></div>
       </section>
 
       <!-- Step Navigation -->
@@ -86,6 +92,8 @@
               type="search"
               id="searchInput"
               class="search-input"
+              aria-label="Search parts"
+              enterkeyhint="search"
               placeholder="Search Yunzii, boards, switches, cat/bear keycaps, sandwich cases, sakura…"
             />
             <select id="vendorSelect" class="vendor-select" aria-label="Filter by European shop">
@@ -95,7 +103,7 @@
               <input type="checkbox" id="compatToggle" checked />
               Compatible with my layout only
             </label>
-            <span class="results-count" id="resultsCount"></span>
+            <span class="results-count" id="resultsCount" role="status" aria-live="polite"></span>
           </div>
 
           <div class="context-filters" id="contextFilters"></div>
@@ -160,28 +168,35 @@
         <textarea
           id="personalNoteInput"
           class="note-textarea"
+          maxlength="300"
           placeholder="e.g. Can't wait to build this together! ❤️ — your Bambolina"
         ></textarea>
 
-        <div class="wa-preview-box" id="whatsappPreviewText"></div>
+        <div class="wa-preview-box" id="whatsappPreviewText" tabindex="0" aria-label="Message preview"></div>
+        <p class="wa-length-note" id="waLengthNote" role="status" hidden></p>
 
-        <a
-          id="sendWhatsAppBtn"
-          class="btn-whatsapp"
-          href="https://wa.me/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          💬 Send My Build on WhatsApp
-        </a>
+        <div class="modal-actions">
+          <a
+            id="sendWhatsAppBtn"
+            class="btn-whatsapp"
+            href="https://wa.me/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            💬 Send My Build on WhatsApp
+          </a>
 
-        <div class="modal-secondary-actions">
-          <button class="btn-secondary" id="copyMessageBtn" type="button">📋 Copy Text</button>
-          <button class="btn-secondary" id="copyLinkBtn" type="button">🔗 Copy Build Link</button>
+          <div class="modal-secondary-actions">
+            <button class="btn-secondary" id="copyMessageBtn" type="button">📋 Copy Text</button>
+            <button class="btn-secondary" id="copyLinkBtn" type="button">🔗 Copy Build Link</button>
+          </div>
         </div>
       </div>
     </div>
 
+    <noscript>
+      <p style="padding: 24px; text-align: center">This little workshop needs JavaScript. Please enable it, Patatina 💚</p>
+    </noscript>
     <script type="module" src="./js/app.js"></script>
   </body>
 </html>

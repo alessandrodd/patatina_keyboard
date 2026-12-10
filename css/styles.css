@@ -3,11 +3,11 @@
   --surface: #ffffff;
   --surface-warm: #f4eee4;
   --ink: #22201d;
-  --ink-soft: #5f5a53;
+  --ink-soft: #5a554e;
   --pine: #1e4d3b;
   --pine-hover: #163b2d;
   --pine-soft: #e7f0eb;
-  --berry: #c85a46;
+  --berry: #b84a38; /* darker than before so white text on it passes 4.5:1 */
   --berry-soft: #fbece9;
   --gold: #c99a4a;
   --border: #e5dfd5;
@@ -38,11 +38,38 @@ body.modal-open {
   overflow: hidden;
 }
 
+/* No 300ms double-tap-zoom delay on phones; kill the grey tap flash */
+button,
+a,
+select,
+label,
+.kb-key {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Visible keyboard focus everywhere (there was none) */
+:focus-visible {
+  outline: 3px solid #2d7a5c;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Header */
 .site-header {
   background: linear-gradient(135deg, #1d4a39 0%, #275e48 65%, #2f6951 100%);
   color: #fbf8f3;
-  padding: 20px 24px 22px;
+  padding: 20px max(24px, env(safe-area-inset-right)) 22px max(24px, env(safe-area-inset-left));
   position: relative;
   overflow: hidden;
 }
@@ -126,7 +153,7 @@ body.modal-open {
 .app-shell {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 20px 20px 110px;
+  padding: 20px 20px calc(120px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Live Interactive Stage */
@@ -172,6 +199,7 @@ body.modal-open {
   color: var(--ink-soft);
   font-weight: 600;
   font-size: 0.82rem;
+  min-height: 34px;
   padding: 6px 13px;
   border-radius: 999px;
   cursor: pointer;
@@ -211,7 +239,7 @@ body.modal-open {
 
 .meta-pill.is-sound {
   background: var(--berry-soft);
-  color: var(--berry);
+  color: #9c3a2a;
   border-color: #f3d0c8;
 }
 
@@ -224,17 +252,42 @@ body.modal-open {
   min-height: 230px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  /* NB: no justify-content:center here - centring an overflowing child clips its left edge and cannot be scrolled */
   overflow: hidden;
+}
+
+.keyboard-stage-body > * {
+  margin: 0 auto;
+}
+
+.keyboard-canvas-wrap {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 
 .kb-svg {
   width: 100%;
-  max-width: 960px;
+  max-width: 1100px;
   height: auto;
   display: block;
+  margin: 0 auto;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.kb-key:focus {
+  outline: none;
+}
+
+.kb-key:focus-visible rect,
+.kb-key:focus-visible path,
+.kb-key:focus-visible circle:nth-of-type(2) {
+  stroke: #2d7a5c;
+  stroke-width: 3;
 }
 
 .kb-key {
@@ -261,7 +314,7 @@ body.modal-open {
 
 .moodboard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 12px;
 }
 
@@ -341,7 +394,7 @@ body.modal-open {
 
 .typing-input {
   flex: 1;
-  min-width: 220px;
+  min-width: min(220px, 100%);
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 999px;
@@ -403,11 +456,13 @@ body.modal-open {
   color: var(--ink-soft);
   font-weight: 600;
   font-size: 0.88rem;
+  min-height: 44px;
   padding: 10px 16px;
   border-radius: 12px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 7px;
   white-space: nowrap;
   transition: all 0.15s ease;
@@ -470,7 +525,7 @@ body.modal-open {
 
 .search-input {
   flex: 1;
-  min-width: 200px;
+  min-width: min(200px, 100%);
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 10px;
@@ -539,6 +594,7 @@ body.modal-open {
   color: var(--ink-soft);
   font-size: 0.8rem;
   font-weight: 600;
+  min-height: 34px;
   padding: 5px 12px;
   border-radius: 999px;
   cursor: pointer;
@@ -559,7 +615,7 @@ body.modal-open {
 /* Parts Grid */
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(265px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -574,9 +630,11 @@ body.modal-open {
   box-shadow: var(--shadow-sm);
 }
 
-.part-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
+@media (hover: hover) {
+  .part-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .part-card.is-selected {
@@ -599,8 +657,38 @@ body.modal-open {
   transition: transform 0.25s ease;
 }
 
-.part-card:hover .part-media img {
-  transform: scale(1.04);
+@media (hover: hover) {
+  .part-card:hover .part-media img {
+    transform: scale(1.04);
+  }
+}
+
+/* Photo failed to load: friendly placeholder instead of a broken-image icon */
+.part-media.img-failed img,
+.mood-thumb.img-failed img {
+  display: none;
+}
+
+.part-media.img-failed::before,
+.mood-thumb.img-failed::before {
+  content: "⌨️";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2.4rem;
+  background: linear-gradient(135deg, #f4eee4, #e7f0eb);
+}
+
+.mood-thumb {
+  position: relative;
+}
+
+img.dock-thumb.is-broken,
+img.summary-thumb.is-broken {
+  background: var(--surface-warm);
+  font-size: 0;
+  color: transparent;
 }
 
 .vendor-badge {
@@ -666,6 +754,7 @@ body.modal-open {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  min-height: calc(2 * 1.32em); /* keeps tags / buttons aligned across cards in a row */
 }
 
 .part-tags {
@@ -685,12 +774,14 @@ body.modal-open {
 
 .variant-select {
   width: 100%;
+  min-height: 38px;
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 0.8rem;
   color: var(--ink);
+  text-overflow: ellipsis;
 }
 
 .part-actions {
@@ -699,6 +790,7 @@ body.modal-open {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -718,10 +810,11 @@ body.modal-open {
   appearance: none;
   border: 1px solid #f0cec6;
   background: var(--berry-soft);
-  color: var(--berry);
-  font-size: 0.76rem;
+  color: #9c3a2a;
+  font-size: 0.78rem;
   font-weight: 700;
-  padding: 5px 10px;
+  min-height: 36px;
+  padding: 5px 12px;
   border-radius: 999px;
   cursor: pointer;
 }
@@ -736,7 +829,8 @@ body.modal-open {
   border: none;
   font-weight: 700;
   font-size: 0.82rem;
-  padding: 8px 15px;
+  min-height: 40px;
+  padding: 8px 16px;
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.14s ease;
@@ -783,7 +877,7 @@ body.modal-open {
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
   box-shadow: 0 -8px 28px rgba(34, 32, 29, 0.08);
-  padding: 10px 18px;
+  padding: 10px max(18px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left));
 }
 
 .dock-inner {
@@ -805,17 +899,32 @@ body.modal-open {
 
 .dock-pill {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  align-items: stretch;
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 12px;
-  padding: 5px 10px 5px 6px;
   min-width: 120px;
-  max-width: 185px;
-  cursor: pointer;
+  max-width: 200px;
   flex-shrink: 0;
   transition: border-color 0.15s ease;
+}
+
+.dock-main {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 8px 5px 6px;
+  cursor: pointer;
+  border-radius: 12px;
 }
 
 .dock-pill.is-filled {
@@ -848,6 +957,7 @@ body.modal-open {
 }
 
 .dock-label {
+  display: block;
   font-size: 0.65rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -856,6 +966,7 @@ body.modal-open {
 }
 
 .dock-val {
+  display: block;
   font-size: 0.76rem;
   font-weight: 600;
   white-space: nowrap;
@@ -869,11 +980,12 @@ body.modal-open {
   border: none;
   background: transparent;
   color: var(--ink-soft);
-  font-size: 1rem;
+  font-size: 1.15rem;
   line-height: 1;
-  padding: 2px 4px;
+  width: 36px;
+  flex-shrink: 0;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: 0 12px 12px 0;
 }
 
 .dock-clear:hover {
@@ -917,7 +1029,8 @@ body.modal-open {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  overscroll-behavior: contain;
 }
 
 .modal-backdrop[hidden] {
@@ -930,7 +1043,10 @@ body.modal-open {
   max-width: 640px;
   width: 100%;
   max-height: 90vh;
+  max-height: min(90vh, calc(100dvh - 36px));
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 26px 28px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
   position: relative;
@@ -959,10 +1075,10 @@ body.modal-open {
   appearance: none;
   border: 1px solid var(--border);
   background: var(--bg);
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  font-size: 1.2rem;
+  font-size: 1.3rem;
   cursor: pointer;
   color: var(--ink-soft);
 }
@@ -1073,6 +1189,7 @@ body.modal-open {
   padding: 10px 12px;
   font-family: inherit;
   font-size: 0.9rem;
+  color: var(--ink);
   resize: vertical;
   min-height: 66px;
   margin-bottom: 14px;
@@ -1092,6 +1209,25 @@ body.modal-open {
   margin-bottom: 16px;
 }
 
+.wa-length-note {
+  margin: -6px 0 14px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff6e6;
+  border: 1px solid #f0d5a4;
+  color: #7c5210;
+  font-size: 0.82rem;
+}
+
+/* Send button stays reachable while the (long) part list scrolls */
+.modal-actions {
+  position: sticky;
+  bottom: -26px;
+  margin: 0 -28px -26px;
+  padding: 12px 28px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #fff 18px);
+}
+
 .btn-whatsapp {
   display: flex;
   align-items: center;
@@ -1108,6 +1244,7 @@ body.modal-open {
   box-shadow: 0 6px 18px rgba(37, 211, 102, 0.32);
   transition: transform 0.14s ease, filter 0.14s ease;
   margin-bottom: 10px;
+  min-height: 50px;
 }
 
 .btn-whatsapp:hover {
@@ -1145,7 +1282,31 @@ body.modal-open {
     padding: 6px 11px;
   }
   .app-shell {
-    padding: 12px 12px 128px;
+    padding: 12px 12px calc(142px + env(safe-area-inset-bottom, 0px));
+  }
+  /* iOS Safari zooms the whole page when a focused field has a font size below 16px */
+  .search-input,
+  .typing-input,
+  .vendor-select,
+  .variant-select,
+  .note-textarea {
+    font-size: 16px;
+  }
+  .variant-select {
+    min-height: 42px;
+  }
+  .keyboard-stage-body {
+    padding: 8px 2px;
+  }
+  /* wide boards stay tappable: scroll sideways instead of shrinking to microscopic keys */
+  .kb-svg {
+    min-width: calc(var(--kb-w, 700) * 0.6px);
+    margin: 0;
+  }
+  .modal-actions {
+    margin: 0 -16px -20px;
+    padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+    bottom: -20px;
   }
   .stage-card {
     padding: 12px 12px 10px;
@@ -1226,7 +1387,7 @@ body.modal-open {
     aspect-ratio: 16 / 10;
   }
   .build-dock {
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 8px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left));
   }
   .dock-inner {
     flex-direction: column;
@@ -1234,13 +1395,13 @@ body.modal-open {
     gap: 7px;
   }
   .dock-pill {
-    padding: 4px 8px 4px 5px;
     min-width: 112px;
   }
   .btn-finish {
     width: 100%;
+    min-height: 46px;
     padding: 10px 14px;
-    font-size: 0.86rem;
+    font-size: 0.9rem;
   }
   .modal-card {
     padding: 20px 16px;
@@ -1251,5 +1412,24 @@ body.modal-open {
     right: 14px;
     width: 32px;
     height: 32px;
+  }
+}
+
+
+/* Small desktops / tablets: keep the typing bar and filters from overflowing */
+@media (max-width: 380px) {
+  .header-actions {
+    width: 100%;
+  }
+  .btn-ghost-light {
+    flex: 1;
+  }
+  .modal-secondary-actions .btn-secondary {
+    flex: 1 1 100%;
+  }
+  .part-actions .link-subtle {
+    order: 3;
+    width: 100%;
+    text-align: center;
   }
 }

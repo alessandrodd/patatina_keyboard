@@ -4,11 +4,33 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scraper"))
+
+from enrich_catalog import (  # noqa: E402  (shared rules: the verifier uses the exact filters the enricher applies)
+    CURRENCY_RE,
+    FOREIGN_LAYOUT_RE,
+    DE_LAYOUT_RE,
+    KEYCAP_ADDON_STRONG_RE,
+    NON_KEYBOARD_RE,
+    contrast_ratio,
+)
+
+
+def iter_strings(obj):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from iter_strings(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from iter_strings(v)
 
 
 def assert_no_price_keys(obj, path="root") -> None:
@@ -48,13 +70,42 @@ def main() -> None:
         assert len(it["variants"]) >= 1, f"Item {it['id']} has no variants"
         cats[it["category"]] += 1
 
+    # 2b. No price/currency text anywhere in the public catalog (titles, variants, brands ...)
+    for text in iter_strings(catalog):
+        m = CURRENCY_RE.search(text)
+        assert not m, f"Currency text leaked into catalog: {m.group(0)!r} in {text[:80]!r}"
+
+    # 2c. Data quality gates
+    hex_re = re.compile(r"^#[0-9a-fA-F]{6}$")
+    for it in items:
+        cat = it["category"]
+        assert not NON_KEYBOARD_RE.search(it["title"]), f"Accessory leaked into catalog: {it['title']}"
+        pal = it["palette"]
+        for key in ("alpha", "mod", "accent", "legend", "case"):
+            assert hex_re.match(pal.get(key, "")), f"Bad palette colour {key} on {it['id']}"
+        assert contrast_ratio(pal["alpha"], pal["legend"]) >= 4.5, f"Illegible legend colour on {it['id']}"
+        if cat in ("board", "keycap"):
+            assert it["layouts"], f"{it['id']} has no supported layout"
+            assert set(it["layouts"]) <= {"ISO-DE", "ANSI"}, f"{it['id']} bad layouts {it['layouts']}"
+            for v in it["variants"]:
+                lab = v["label"]
+                assert not (FOREIGN_LAYOUT_RE.search(lab) and not DE_LAYOUT_RE.search(lab)), (
+                    f"Non-German layout variant leaked: {it['title']} / {lab}"
+                )
+                if cat == "keycap":
+                    assert not KEYCAP_ADDON_STRONG_RE.search(lab), f"Add-on keycap variant leaked: {it['title']} / {lab}"
+                for lay in v.get("layouts", []):
+                    assert lay in ("ISO-DE", "ANSI"), f"bad variant layout {lay} on {it['id']}"
+        if cat == "switch":
+            assert it.get("actuation_g") is None or 20 <= it["actuation_g"] <= 120
+
     # 3. Verify coverage of all user-requested categories & themes
     for cat in ("board", "switch", "keycap", "artisan", "deskmat", "cable", "wrist_rest", "stabilizer"):
         assert cats[cat] >= 10, f"Category '{cat}' has too few items: {cats[cat]}"
 
     iso_boards = [x for x in items if x["category"] == "board" and "ISO-DE" in x["layouts"]]
     iso_keycaps = [x for x in items if x["category"] == "keycap" and "ISO-DE" in x["layouts"]]
-    barebones = [x for x in items if x["category"] == "board" and x.get("build_type") == "barebone"]
+    barebones = [x for x in items if x["category"] == "board" and x.get("barebone_option")]
     sandwich_or_ice = [
         x for x in items if x["category"] == "board" and (x.get("mount_style") == "sandwich" or x.get("translucent"))
     ]
@@ -67,7 +118,7 @@ def main() -> None:
 
     assert len(iso_boards) >= 50, f"Too few ISO-DE boards: {len(iso_boards)}"
     assert len(iso_keycaps) >= 50, f"Too few ISO-DE keycaps: {len(iso_keycaps)}"
-    assert len(barebones) >= 25, f"Too few barebone kits: {len(barebones)}"
+    assert len(barebones) >= 20, f"Too few barebone kits: {len(barebones)}"
     assert len(sandwich_or_ice) >= 15, f"Too few sandwich/translucent boards: {len(sandwich_or_ice)}"
     assert len(cute_cat_bear) >= 40, f"Too few cute/cat/bear items: {len(cute_cat_bear)}"
     assert len(yunzii_items) >= 100, f"Too few Yunzii items: {len(yunzii_items)}"

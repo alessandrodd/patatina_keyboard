@@ -35,7 +35,8 @@ Edit [`config.json`](config.json):
 ```bash
 python3 scraper/scrape_eu_stores.py
 python3 scraper/enrich_catalog.py --extract-colors
-python3 scripts/verify_catalog.py
+python3 scripts/verify_catalog.py          # prices, layouts, add-on/foreign variants, legend contrast
+node scripts/check_geometry.mjs            # key overlaps / row alignment for all 6 form factors x ISO-DE & ANSI
 ```
 
 ## Deploy to GitHub Pages

@@ -64,7 +64,25 @@ BOARD_EXCLUDE_SUBPARTS_RE = re.compile(
 TITLE_NON_MECH_BOARD_RE = re.compile(
     r"\b(he\b|hall effect|magnetic|tmr\b|optical|mouse|mice|headset|palm rest|wrist rest|"
     r"carrying case|travel case|dust cover|plate\b|pcb\b|foam\b|knob\b|weight\b|badge\b|"
-    r"feet\b|gasket\b|case only|bottom plate|top plate|acrylic plates|middle frame)\b",
+    r"feet\b|gasket\b|case only|bottom plate|top plate|acrylic plates|middle frame|"
+    r"stand\b|stands\b|folio|hülle|huelle|tripod|service\b|extras?\b|add-?ons?\b|accent\b|"
+    r"number ?pad|nummernfeld|numpad)\b",
+    re.I,
+)
+
+# Accessories / services / add-ons that must never be treated as a keyboard, keycap set, etc.
+# (matched on title + product type, in every category)
+NON_KEYBOARD_RE = re.compile(
+    r"\b(keyboard stand|laptop stand|tablet stand|monitor stand|stand\b|folio|hülle|huelle|tripod|"
+    r"assembly service|build(?:ing)? service|soldering service|lubing service|"
+    r"needs base kit|requires base kit|number ?pad|nummernfeld|usb hub|monitor arm)\b",
+    re.I,
+)
+
+# Keycap *titles* that are only an add-on / sub-kit for another set
+KEYCAP_ADDON_TITLE_RE = re.compile(
+    r"\b(novelt(?:y|ies)|spacebars?|numpad kit|40s kit|ortho kit|add-?on kit|extension kit|"
+    r"extensions?\b|accent kit|alphas? kit|mods? kit|relegendables?)\b",
     re.I,
 )
 
@@ -223,6 +241,30 @@ def luminance(hex_color: str) -> float:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+def _rel_lum(hex_color: str) -> float:
+    h = hex_color.lstrip("#")
+    chans = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255.0
+        chans.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * chans[0] + 0.7152 * chans[1] + 0.0722 * chans[2]
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    la, lb = _rel_lum(a), _rel_lum(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def ensure_legend_contrast(pal: dict[str, str]) -> dict[str, str]:
+    """Dark legends on dark keycaps (or light on light) make the preview unreadable: fix at the data level."""
+    fixed = dict(pal)
+    if contrast_ratio(fixed["alpha"], fixed["legend"]) < 4.5:
+        dark, light = "#000000", "#FFFFFF"
+        fixed["legend"] = dark if contrast_ratio(fixed["alpha"], dark) >= contrast_ratio(fixed["alpha"], light) else light
+    return fixed
+
+
 def infer_palette_from_text(text: str) -> tuple[dict[str, str], bool]:
     low = text.lower()
     for kw, pal in NAMED_PALETTES:
@@ -298,27 +340,66 @@ def extract_palette_from_image(session: requests.Session, img_url: str) -> dict[
 # Metadata taggers
 # ---------------------------------------------------------------------------
 
+# Layout words that mean "legends for another country" (we ship to Germany: only DE ISO / US ANSI are useful).
+_FOREIGN_CODES = r"fra?|esp?|ita?|pt|pt-br|be|ca|uk|gb|nor|nl|ru|ko|kr|jp|cz|pl|tr|hu|swe|dan|fin"
+FOREIGN_LAYOUT_RE = re.compile(
+    r"(?:\b(?:azerty|french|français|francais|francés|frances|spanish|español|espanol|italian|italiano|"
+    r"portuguese|belgian|nordic|nordisch|nordeuk|nor-?de-?uk|korean|russian|russisch|cyrillic|hiragana|"
+    r"katakana|japanese|jis|swiss|schweiz\w*|colemak|colevrak|dvorak|arabic|hebrew|turkish|polish|czech|"
+    r"hungarian|esfr)\b"
+    rf"|\b(?:{_FOREIGN_CODES})[- ](?:iso|ansi|kit|layout|version)\b"
+    rf"|\biso[- ](?:{_FOREIGN_CODES})\b"
+    r"|\bfra:)",
+    re.I,
+)
+DE_LAYOUT_RE = re.compile(
+    r"\b(iso[- ]de|de[- ]iso|ansi[- ]de|de[- ]ansi|de[- ]qwertz|qwertz|german|deutsch\w*|"
+    r"de&fr|de/fr|international kit)\b",
+    re.I,
+)
+ANSI_RE = re.compile(r"\b(ansi|us[- ]layout|us[- ]ansi|usa|qwerty)\b", re.I)
+FOREIGN_SENTINEL = "__foreign__"
+
+
+def detect_variant_layouts(label: str) -> list[str] | None:
+    """Layouts a single variant label explicitly claims.
+
+    Returns None when the label says nothing about layout (inherit the item's layouts) and
+    [FOREIGN_SENTINEL] when it is explicitly a non-German ISO / other-language layout.
+    """
+    if FOREIGN_LAYOUT_RE.search(label) and not DE_LAYOUT_RE.search(label):
+        return [FOREIGN_SENTINEL]
+    has_de = bool(DE_LAYOUT_RE.search(label))
+    has_ansi = bool(ANSI_RE.search(label))
+    if has_de and has_ansi:
+        return ["ISO-DE", "ANSI"]
+    if has_de:
+        return ["ISO-DE"]
+    if has_ansi and not re.search(r"\biso\b", label, re.I):
+        return ["ANSI"]
+    return None
+
+
 def detect_layouts(title: str, blob: str, category: str) -> list[str]:
     low = (title + " " + blob).lower()
     tlow = title.lower()
+    # NB: "NorDeUK"/"nor-de" are *add-on* kits for GMK-style sets: they must not make a set ISO-DE by themselves.
     has_iso_de = bool(
         re.search(
             r"\b(iso-de|iso de|qwertz|german|deutsch|de-iso|nordic/iso|iso/ansi|ansi/iso|"
-            r"iso support|supports iso|iso layout|iso kit|international kit|nor-de|norde|"
-            r"de/uk|de/fr|uk/de|iso\b)\b",
+            r"iso support|supports iso|iso layout|iso kit|international kit|"
+            r"de/fr|iso\b)\b",
             low,
         )
     )
-    has_ansi = bool(
-        re.search(r"\b(ansi|us layout|qwerty|ansi/iso|iso/ansi)\b", low)
-    )
-    # Keycaps with >= 125 keys (e.g. 130-key, 140-key, 150-key, 170-key, 210-key) almost always include ISO Enter + extra mods;
-    # however true German ÄÖÜß legends need explicit DE/German/International/QWERTZ mention or DE vendor ISO-DE kit.
+    has_ansi = bool(re.search(r"\b(ansi|us layout|qwerty|ansi/iso|iso/ansi)\b", low))
     iso_only_title = bool(re.search(r"\b(iso-de|iso de|qwertz|iso\b)\b", tlow)) and "ansi" not in tlow
     ansi_only_title = bool(re.search(r"\bansi\b", tlow)) and "iso" not in tlow
 
-    if re.search(r"\b(azerty|iso-fr|iso-uk|iso-es|iso-it|iso-nordic|iso nordic)\b", tlow) and not re.search(r"\b(iso-de|de&fr|german|qwertz)\b", tlow):
-        return ["ANSI"] if has_ansi else []
+    # Titles that name another country's layout (AZERTY, ISO-ITA, Nordic, Korean, Russian ...) are useless for
+    # a German ISO-DE or US ANSI build. Only an explicit German mention keeps them.
+    if FOREIGN_LAYOUT_RE.search(title) and not DE_LAYOUT_RE.search(title):
+        return []
 
     if iso_only_title:
         return ["ISO-DE"]
@@ -337,30 +418,78 @@ def detect_layouts(title: str, blob: str, category: str) -> list[str]:
     return ["ISO-DE", "ANSI"]
 
 
+# Each form factor: (name, percent/key-count patterns that are safe to read from descriptions,
+#                    model-code patterns that are only trusted in the *title*).
+FORM_FACTOR_PATTERNS: list[tuple[str, str, str]] = [
+    (
+        "Alice / Split",
+        r"\b(alice|arisu|split keyboard|split ergo|ergo|acr pro alice)\b",
+        r"\b(corne|lily58|sofle|kyria|elora|sweep|ferris|q8|q10|v8|v10|k15)\b",
+    ),
+    (
+        "60%",
+        r"(?<!\d)60%|\b(60 percent|60-percent|61-key|61 key)\b",
+        r"\b(cat60|chroma 60|q4|v4|k12|tofu60|neo60|gh60|pok3r|agar|d60|one 2 mini|nexus)\b",
+    ),
+    (
+        "65%",
+        r"(?<!\d)65%|\b(65 percent|65-percent|68-key|67-key|68 key|66-key)\b",
+        r"\b(q2|q7|v2|k6|k7|neo65|zoom65|qk65|tofu65|lucky65|kbd67|3068|m7w|mu01|yu01|c68|al65|al66|al68|"
+        r"al71|b68|x71|kc68|ikki68|eif68|paw65|halo75)\b",
+    ),
+    (
+        "75%",
+        r"(?<!\d)75%|\b(75 percent|75-percent|75-key|84-key|82-key|84 key|82 key)\b",
+        r"\b(q1|v1|k2|k3|p1|m1|m1w|5075|3084|mod007|mod 007|neo75|zoom75|qk75|rainy75|bridge75|nd75|"
+        r"mu02|al75|b75|c75|yz75|yz84|x75|ql75|kc84|id80|sat75|magi75|node75|air75)\b",
+    ),
+    (
+        "TKL (80%)",
+        r"(?<!\d)80%|\b(tkl|80 percent|tenkeyless|87-key|88-key|87 key|tenkey less)\b",
+        r"\b(q3|v3|k8|k1|m3|m3w|5087|neo80|zoom tkl|qk80|crush80|evo80|tiger|al80|b87|yz87|smurve80|tac87)\b",
+    ),
+    (
+        "Full / 96%",
+        r"(?<!\d)(100|96|98)%|\b(1800|full[- ]size|104-key|108-key|100-key|98-key|104 key)\b",
+        r"\b(q5|q6|v5|v6|k4|k5|k10|k17|m2|m5|5098|5108|3098|3108|qk100|al98|b98|b104|c98|x98|"
+        r"yz98|if98|if99|node100|air100)\b",
+    ),
+]
+
+
 def detect_form_factor(title: str, blob: str) -> str:
-    # Check title first for accuracy (note: avoid matching 'split backspace' or 'split shift' as split keyboard)
-    for text in (title.lower(), blob.lower()):
-        if re.search(
-            r"\b(alice|arisu|ergo|split keyboard|split ergo|corne|lily58|sofle|kyria|elora|sweep|ferris|q8\b|q10\b|v8\b|v10\b|acr pro alice)\b",
-            text,
-        ):
-            return "Alice / Split"
-        if re.search(r"(?<!\d)60%|\b(60 percent|60-percent|cat60|chroma 60|q4\b|v4\b|k12\b|tofu60|neo60|61-key|61 key|gh60|pok3r)\b", text):
-            return "60%"
-        if re.search(r"(?<!\d)65%|\b(65 percent|65-percent|q2\b|v2\b|k6\b|neo65|zoom65|qk65|tofu65|lucky65|kbd67|3068|68-key|67-key|68 key|m7w|mu01|yu01|c68|al65|al66|al68|al71|b68|x71|kc68)\b", text):
-            return "65%"
-        if re.search(r"(?<!\d)75%|\b(75 percent|75-percent|q1\b|v1\b|k2\b|p1\b|m1\b|m1w|m1 v|5075|3084|mod007|mod 007|neo75|zoom75|qk75|rainy75|bridge75|nd75|75-key|84-key|82-key|mu02|al75|b75|c75|yz75|yz84|x75|ql75|kc84)\b", text):
-            return "75%"
-        if re.search(r"(?<!\d)80%|\b(tkl|80 percent|tenkeyless|q3\b|v3\b|k8\b|m3\b|m3w|5087|neo80|zoom tkl|qk80|crush80|evo80|tiger|87-key|88-key|al80|b87|yz87)\b", text):
-            return "TKL (80%)"
-        if re.search(r"(?<!\d)(100|96|98)%|\b(1800|full[- ]size|numpad|q5\b|q6\b|v5\b|v6\b|k4\b|k10\b|m2\b|m5\b|5098|5108|3098|3108|qk100|104-key|108-key|al98|b98|b104|c98|x98|yz98|if98|if99)\b", text):
-            return "Full / 96%"
-    return "75%"
+    """Pick the form factor named *first* in the title; fall back to the start of the description.
+
+    The old implementation scanned a fixed priority list over the whole description, so an unrelated
+    remark such as "also available as 60%" re-classified the board.
+    """
+    title_l = title.lower()
+
+    def first_hit(text: str, use_models: bool) -> str | None:
+        best: tuple[int, str] | None = None
+        for name, pct_pat, model_pat in FORM_FACTOR_PATTERNS:
+            for pat in (pct_pat, model_pat) if use_models else (pct_pat,):
+                m = re.search(pat, text)
+                if m and (best is None or m.start() < best[0]):
+                    best = (m.start(), name)
+        return best[1] if best else None
+
+    hit = first_hit(title_l, True)
+    if hit:
+        return hit
+    # description / tags: only the opening (the spec sentence), never model codes
+    body = blob.lower()[len(title_l): len(title_l) + 700]
+    return first_hit(body, False) or "75%"
 
 
-def detect_mount_and_case(title: str, blob: str) -> dict[str, Any]:
-    low = (title + " " + blob).lower()
-    mount = "gasket"
+def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | None = None) -> dict[str, Any]:
+    """Case/mount facts. Only *evidence* is reported: unknown stays "unspecified" instead of a made-up default."""
+    variant_labels = variant_labels or []
+    tlow = title.lower()
+    # Title + the opening of the description/tags (not the whole marketing text, which mentions every accessory).
+    low = blob.lower()
+
+    mount = "unspecified"
     if re.search(r"\b(sandwich|stacked acrylic|acrylic layer|sandwich-mount|sandwich mount)\b", low):
         mount = "sandwich"
     elif re.search(r"\b(gasket|gasket-mount|gasket mount|leaf[- ]spring)\b", low):
@@ -372,32 +501,54 @@ def detect_mount_and_case(title: str, blob: str) -> dict[str, Any]:
     elif re.search(r"\b(o-ring|oring)\b", low):
         mount = "o-ring"
 
-    material = "aluminum"
-    if re.search(r"\b(acrylic|stacked acrylic|frosted acrylic|pmma)\b", low):
+    material = "unspecified"
+    case_word = r"(?:case|body|frame|housing|chassis|shell|gehäuse|gehaeuse)"
+    if re.search(r"\b(stacked acrylic|frosted acrylic|acrylic " + case_word + r"|acrylic keyboard|pmma)\b", low) or "acrylic" in tlow:
         material = "acrylic"
-    elif re.search(r"\b(polycarbonate|\bpc case|translucent|transparent|clear case|ice)\b", low):
+    elif re.search(r"\b(polycarbonate|pc " + case_word + r"|translucent " + case_word + r"|clear " + case_word + r")\b", low):
         material = "polycarbonate"
-    elif re.search(r"\b(wood|wooden|walnut|bamboo|oak|maple)\b", low):
+    elif re.search(r"\b(wood|wooden|walnut|bamboo|oak|maple|holz)\b", tlow) or re.search(
+        r"\b(?:wood|wooden|walnut|bamboo|holz)\s+" + case_word, low
+    ):
         material = "wood"
-    elif re.search(r"\b(aluminum|aluminium|cnc|metal case|alloy|q[1-9]\b|m1|m2|m3|neo\d|zoom\d|qk\d)\b", low):
+    elif re.search(
+        r"\b(?:aluminum|aluminium|alu|cnc[- ]?(?:machined|aluminum)?)\s+" + case_word + r"|\bfull[- ](?:aluminum|aluminium)\b|"
+        r"\bmetal " + case_word + r"|\ball[- ]metal\b|\bcnc\b|\b(?:aluminum|aluminium)\b.{0,24}\b(?:keyboard|tastatur)\b|"
+        r"\b(?:q[1-9]|neo\d{2}|zoom\d{2}|qk\d{2})\b",
+        low,
+    ):
         material = "aluminum"
-    elif re.search(r"\b(abs|plastic|pbt case)\b", low):
+    elif re.search(r"\b(?:abs|plastic|kunststoff)\s+" + case_word + r"|\bplastic (?:frame|body)\b", low):
         material = "abs"
 
-    profile_height = "low" if re.search(r"\b(low[- ]profile|ultra[- ]slim|choc|k3\b|k1\b|k5\b|k7\b|s1\b|air75|air60)\b", low) else "high"
+    profile_height = (
+        "low"
+        if re.search(
+            r"\b(low[- ]profile|ultra[- ]slim|slim|choc|k1|k3|k5|k7|s1|air75|air60|air96|air100|"
+            r"b\d+ pro|node75|node100|magi75|flow lite)\b",
+            low,
+        )
+        else "high"
+    )
 
-    if re.search(r"\b(barebone|barebones|bare bone|diy kit|keyboard kit|custom kit|kit\b)\b", title.lower()):
+    labels_low = [v.lower() for v in variant_labels]
+    if re.search(r"\b(barebone|barebones|bare bone|diy kit|keyboard kit|custom kit|case kit|kit)\b", tlow):
         build_type = "barebone"
-    elif re.search(r"\b(barebone|barebones)\b", low):
+    elif labels_low and all(re.search(r"\b(barebone|barebones|bare bone)\b", v) for v in labels_low):
         build_type = "barebone"
     else:
         build_type = "hotswap_board"
 
-    has_knob = bool(re.search(r"\b(knob|rotary|encoder|drehregler)\b", low))
-    wireless = bool(re.search(r"\b(wireless|bluetooth|2\.4g|tri-mode|trimode|qmk/via wireless|pro\b|max\b)\b", low))
+    # Some shops sell the same board assembled *and* as a barebone option: flag it so the "Barebone & DIY" filter finds it
+    barebone_option = build_type == "barebone" or any(re.search(r"\b(barebone|barebones|bare bone)\b", v) for v in labels_low)
+
+    # A knob counts only when the title says so, or every purchasable option has one
+    knob_re = r"\b(knob|rotary|encoder|drehregler)\b"
+    has_knob = bool(re.search(knob_re, tlow)) or bool(labels_low and all(re.search(knob_re, v) for v in labels_low))
+    wireless = bool(re.search(r"\b(wireless|bluetooth|2\.4g|2\.4 ghz|tri-mode|trimode|kabellos|kabellose|bt5)\b", low))
     socket_type = "low_profile" if profile_height == "low" else "mx"
     translucent = material in ("acrylic", "polycarbonate") or bool(
-        re.search(r"\b(frosted|translucent|transparent|clear|ice|smoke)\b", low)
+        re.search(r"\b(frosted|translucent|transparent|clear|ice|smoke)\b", tlow)
     )
 
     return {
@@ -405,6 +556,7 @@ def detect_mount_and_case(title: str, blob: str) -> dict[str, Any]:
         "material": material,
         "profile_height": profile_height,
         "build_type": build_type,
+        "barebone_option": barebone_option,
         "has_knob": has_knob,
         "wireless": wireless,
         "socket_type": socket_type,
@@ -434,16 +586,16 @@ def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
     else:
         sw_type = "linear"
 
-    # Sound profile for Web Audio synthesizer
+    # Sound profile for the Web Audio synthesizer (title-driven: descriptions mention "dark mode", "wood" desks etc.)
     if sw_type == "silent":
         sound = "silent"
     elif sw_type == "clicky":
         sound = "clicky"
     elif sw_type == "tactile":
         sound = "tactile"
-    elif re.search(r"\b(thock|thocky|deep|oil king|black ink|obsidian|midnight|dark|boba|morandi|vertex|rosewood|wood)\b", low):
+    elif re.search(r"\b(thock|thocky|deep|oil king|black ink|obsidian|midnight|dark|boba|morandi|vertex|rosewood|wood)\b", tlow):
         sound = "thocky"
-    elif re.search(r"\b(clack|clacky|high[- ]pitch|bright|hmx|long[- ]pole|poppy|marble)\b", low):
+    elif re.search(r"\b(clack|clacky|high[- ]pitch|bright|hmx|long[- ]pole|poppy|marble)\b", tlow):
         sound = "clacky"
     else:
         sound = "creamy"
@@ -451,13 +603,9 @@ def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
     socket_type = "low_profile" if re.search(r"\b(low[- ]profile|choc|ks-33|ks-27|gateron low)\b", low) else "mx"
     lubed = bool(re.search(r"\b(factory lubed|pre-lubed|prelubed|lubed|vorgeschmiert)\b", low))
 
-    # Extract actuation force if mentioned (e.g., "45g", "50gf")
-    m_force = re.search(r"\b([3-7]\d)\s*(?:g|gf|cn)\b", low)
-    actuation_g = int(m_force.group(1)) if m_force else (45 if sw_type == "linear" else 55 if sw_type == "tactile" else 42 if sw_type == "silent" else 50)
-
-    # Extract pack size if mentioned (e.g. "10 switches", "35pcs", "45 pcs")
-    m_pack = re.search(r"\b(10|18|30|35|36|45|50|70|90|100|110)\s*(?:pcs|pieces|switches|schalter|st[üu]ck|pack)\b", low)
-    pack_size = int(m_pack.group(1)) if m_pack else (10 if "10x" in tlow else 35)
+    # Actuation force only when the shop actually states it (the UI hides it otherwise).
+    m_force = re.search(r"(?<![\d.])([3-9]\d)\s*(?:g|gf|cn)\b", low)
+    actuation_g = int(m_force.group(1)) if m_force else None
 
     return {
         "switch_type": sw_type,
@@ -465,14 +613,14 @@ def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
         "socket_type": socket_type,
         "factory_lubed": lubed,
         "actuation_g": actuation_g,
-        "pack_size": pack_size,
     }
 
 
 def detect_keycap_meta(title: str, blob: str) -> dict[str, Any]:
     low = (title + " " + blob).lower()
+    tlow = title.lower()
     profile = "Cherry"
-    for prof_name, pat in [
+    profile_pats = [
         ("MOA", r"\bmoa\b"),
         ("MDA", r"\bmda\b"),
         ("XDA", r"\bxda\b"),
@@ -486,18 +634,20 @@ def detect_keycap_meta(title: str, blob: str) -> dict[str, Any]:
         ("OEM", r"\boem\b"),
         ("Low-Profile", r"\blow[- ]profile\b|\blsa\b|\bchoc\b"),
         ("Cherry", r"\bcherry\b|\bgmk\b|\bcyl\b"),
-    ]:
-        if re.search(pat, low):
-            profile = prof_name
-            break
+    ]
+    found = next((name for name, pat in profile_pats if re.search(pat, tlow)), None)
+    if not found:
+        opening = low[: len(tlow) + 400]
+        found = next((name for name, pat in profile_pats if re.search(pat, opening)), None)
+    profile = found or "Cherry"
 
     material = "PBT"
-    if re.search(r"\b(double[- ]?shot abs|\babs\b|gmk\b)\b", low) and "pbt" not in low:
+    if re.search(r"\b(double[- ]?shot abs|abs|gmk)\b", tlow) and "pbt" not in low:
         material = "ABS"
-    elif re.search(r"\b(polycarbonate|translucent|transparent|clear|pudding|acrylic|ceramic)\b", low):
+    elif re.search(r"\b(polycarbonate|translucent|transparent|clear|pudding|acrylic|ceramic)\b", tlow):
         material = "PC / Clear"
 
-    shine_through = bool(re.search(r"\b(shine[- ]?through|backlit|pudding|transparent|translucent|side[- ]?printed)\b", low))
+    shine_through = bool(re.search(r"\b(shine[- ]?through|backlit|pudding|transparent|translucent|side[- ]?printed)\b", tlow))
     socket_type = "low_profile" if profile == "Low-Profile" else "mx"
 
     return {
@@ -509,7 +659,12 @@ def detect_keycap_meta(title: str, blob: str) -> dict[str, Any]:
 
 
 def detect_themes(title: str, blob: str) -> list[str]:
-    low = (title + " " + blob).lower()
+    """Themes come from the title (+ tags / product type), not the marketing paragraph.
+
+    Descriptions of ordinary boards mention "cute colourways", "dark mode", "cat" (as in category) etc.
+    """
+    head = blob[: len(title) + 200]  # title + product type + the start of the tags
+    low = head.lower()
     tlow = title.lower()
     themes = []
     if re.search(r"\b(cat|cats|neko|meow|kitty|hello kitty|paw|cat paw|kitten|calico|ragdoll|siamese|maneki)\b", low):
@@ -557,6 +712,9 @@ def classify_product(item: dict[str, Any]) -> str | None:
     # Exclude mystery / bundle / promo
     if re.search(r"\b(mystery|bundle|gift|voucher|refurbished|b-stock|pre-order deposit|group buy deposit|shipping)\b", tlow):
         return None
+    # Stands, folios, tripods, services, number pads, "needs base kit" add-ons ...
+    if NON_KEYBOARD_RE.search(f"{title} {pt}"):
+        return None
 
     # 1. Deskmats (check BEFORE artisan because 'Artisan FX' is a famous mousepad brand!)
     if DESKMAT_RE.search(f"{title} {pt}"):
@@ -586,8 +744,8 @@ def classify_product(item: dict[str, Any]) -> str | None:
         re.search(r"\b(keycap|keycaps|tastenkappen|tastenkappe|keyset)\b", f"{title} {pt}", re.I)
         or (KEYCAP_RE.search(tlow) and not re.search(r"\b(keyboard|tastatur|barebone|switch|schalter)\b", tlow))
     ):
-        # Exclude single spacebar / add-on kits unless ISO-DE kit
-        if re.search(r"\b(novelty kit|novelties|accent kit|spacebar|numpad kit|40s kit|ortho kit)\b", tlow) and not re.search(r"\b(base|full|set|iso-de|iso de)\b", tlow):
+        # Exclude add-on sub-kits (novelties, spacebars, extensions, alphas-only ...): they need a base kit
+        if KEYCAP_ADDON_TITLE_RE.search(tlow):
             return None
         return "keycap"
 
@@ -622,16 +780,54 @@ BOARD_SUBPART_VARIANT_RE = re.compile(
     re.I,
 )
 
-KEYCAP_ADDON_VARIANT_RE = re.compile(
-    r"\b(novelties|novelty|spacebar|spacebars|numpad|accent|deskmat|artisan|cable|40s|"
-    r"macro|ortho|extension|bars\b|child kit|rama|hibi|thok|metal|salvun|norde|nor-?de|"
-    r"international|iso kit|spare|addon|add-on|relegendable|latin|hiragana kit)\b",
+# Keycap variants that are *never* a standalone purchase: they are add-ons for a base kit.
+# These always win over "base"/"set" words ("40s / Ortho Base Kit", "NorDeUk Kit (needs Base Kit)").
+KEYCAP_ADDON_STRONG_RE = re.compile(
+    r"(needs?\s+base|requires?\s+base|\bextensions?\b|\badd-?ons?\b|\badditions?\b|\bnovelt\w*|\bspacebars?\b|"
+    r"\bnumpad\b|\bdeskmat\b|\bartisans?\b|\bcable\b|\b40s?\b|\b40%|\bmacro\b|\bortho\b|child kit|\brama\b|\bhibi\b|"
+    r"\bthok\b|\bsalvun\b|\brelegend\w*|\blatin\b|\bhiragana\b|\bkatakana\b|\bcolemak\b|\bcolevrak\b|\bdvorak\b|"
+    r"\bspare\b|\bsleeves\b|\bswitches\b|\bsampler\b|\bligature\b|\bwhitespace\b|\bobscure\b|\bprogram\b|"
+    r"\bmac kit\b|\bsublegend\b|\bcangjie\b|\b(?:german|deutsche?|iso|international) kit\b|^\s*iso\s*$|"
+    r"\bhobbyist\b|\bbe the (?:weeb|komrad)\b|\bcommands\b|\bcover kit\b|\bfunction row\b|\bspecialt\w*)",
     re.I,
+)
+# Words that make a variant a partial kit unless it also says it is a full/complete set
+KEYCAP_ADDON_SOFT_RE = re.compile(
+    r"\b(alphas?|mods?|modifiers?|extras?|accents?|icons?|metal|international|iso kit|numbers?|space|bars)\b", re.I
+)
+KEYCAP_FULL_RE = re.compile(r"\b(full|complete|komplett\w*|vollst\w*|all-?in-?one|base kit|core kit)\b", re.I)
+
+# Option labels that point at a warehouse outside the EU (customs / long delivery)
+NON_EU_WAREHOUSE_RE = re.compile(r"\((?:cn|china)\)|\bcn warehouse\b|\bchina warehouse\b|\bdefault\(cn\)", re.I)
+
+# Second-hand / refurbished / B-stock options hidden inside variant names ("Red-USED(Secondhand)")
+USED_VARIANT_RE = re.compile(r"\b(used|secondhand|second[- ]hand|gebraucht|refurb\w*|b-?stock|open[- ]box|damaged)\b", re.I)
+
+# Currency amounts must never reach the public catalog, even inside free text
+CURRENCY_RE = re.compile(
+    r"(€|\$|£|¥|\b\d+(?:[.,]\d+)?\s?(?:eur|euro|euros|usd|gbp)\b|\b(?:eur|usd|gbp)\s?\d)", re.I
 )
 
 
+def scrub_prices(text: str) -> str:
+    return re.sub(r"\s{2,}", " ", CURRENCY_RE.sub("", text)).strip()
+
+
+def is_addon_keycap_variant(label: str) -> bool:
+    if KEYCAP_ADDON_STRONG_RE.search(label):
+        return True
+    if KEYCAP_ADDON_SOFT_RE.search(label) and not KEYCAP_FULL_RE.search(label):
+        return True
+    return False
+
+
 def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> list[dict[str, Any]]:
-    """Return available variants within EUR budget cap (WITHOUT exposing prices)."""
+    """Return available variants within EUR budget cap (WITHOUT exposing prices).
+
+    Also drops variants that cannot be bought on their own (keycap add-on kits), explicit non-German
+    layouts (AZERTY, Korean, UK-ISO, Nordic ...) and, when an EU alternative exists, non-EU warehouses.
+    Variants that explicitly claim a layout carry it in ``layouts``.
+    """
     fx = CURRENCY_TO_EUR.get((item.get("currency") or "EUR").upper(), 1.0)
     min_price_eur = 32.0 if cat == "board" else 14.0 if cat == "keycap" else 1.0
     valid = []
@@ -642,24 +838,34 @@ def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> 
         price_eur = float(v.get("price") or 0) * fx
         if price_eur < min_price_eur or price_eur > max_price_eur:
             continue
-        vtitle = (v.get("title") or "Default").strip()
+        vtitle = scrub_prices((v.get("title") or "Default").strip()) or "Standard"
+        if USED_VARIANT_RE.search(vtitle):
+            continue
         if vtitle.lower() == "default title":
             vtitle = "Standard"
         if cat == "board" and BOARD_SUBPART_VARIANT_RE.search(vtitle) and not re.search(r"\b(case\b|kit\b|barebone|assembled|keyboard)\b", vtitle, re.I):
             continue
-        if cat == "keycap" and KEYCAP_ADDON_VARIANT_RE.search(vtitle) and not re.search(r"\b(base|full|set|kit\s*\+|all-in-one)\b", vtitle, re.I):
+        v_layouts: list[str] | None = None
+        if cat in ("board", "keycap"):
+            v_layouts = detect_variant_layouts(vtitle)
+            if v_layouts == [FOREIGN_SENTINEL]:
+                continue
+        if cat == "keycap" and is_addon_keycap_variant(vtitle):
             continue
         if vtitle.lower() in seen_titles:
             continue
         seen_titles.add(vtitle.lower())
-        valid.append(
-            {
-                "label": vtitle,
-                "image": v.get("image") or "",
-                "_price_eur": round(price_eur, 2),  # internal only; stripped before JSON write!
-            }
-        )
-    return valid
+        entry: dict[str, Any] = {
+            "label": vtitle,
+            "image": v.get("image") or "",
+            "_price_eur": round(price_eur, 2),  # internal only; stripped before JSON write!
+        }
+        if v_layouts:
+            entry["layouts"] = v_layouts
+        valid.append(entry)
+
+    eu_only = [v for v in valid if not NON_EU_WAREHOUSE_RE.search(v["label"])]
+    return eu_only or valid
 
 
 def score_item(rec: dict[str, Any]) -> float:
@@ -739,6 +945,20 @@ def main() -> None:
 
             blob = f"{title} {item.get('product_type', '')} {' '.join(item.get('tags') or [])} {item.get('description', '')}"
             layouts = detect_layouts(title, blob, cat)
+            if cat in ("board", "keycap"):
+                # Variants may carry their own layout (DE-ISO / US-ANSI ...). Keep only variants that can serve
+                # ISO-DE or ANSI and make the item layouts the union of what its kept variants really offer.
+                kept = []
+                for v in valid_variants:
+                    effective = v.get("layouts") or layouts
+                    if effective:
+                        kept.append(v)
+                if not kept:
+                    stats_rejected[f"no_supported_layout:{cat}"] += 1
+                    continue
+                valid_variants = kept
+                union = {lay for v in valid_variants for lay in (v.get("layouts") or layouts)}
+                layouts = [lay for lay in ("ISO-DE", "ANSI") if lay in union]
             themes = detect_themes(title, blob)
             palette, palette_matched = infer_palette_from_text(
                 f"{title} {' '.join(v['label'] for v in valid_variants[:5])}"
@@ -755,7 +975,11 @@ def main() -> None:
                 "url": item["url"],
                 "image": main_img,
                 "variants": [
-                    {"label": v["label"], **({"image": v["image"]} if v["image"] else {})}
+                    {
+                        "label": v["label"],
+                        **({"image": v["image"]} if v["image"] else {}),
+                        **({"layouts": v["layouts"]} if v.get("layouts") else {}),
+                    }
                     for v in valid_variants[:12]
                 ],
                 "layouts": layouts,
@@ -766,7 +990,7 @@ def main() -> None:
 
             if cat == "board":
                 rec["form_factor"] = detect_form_factor(title, blob)
-                rec.update(detect_mount_and_case(title, blob))
+                rec.update(detect_mount_and_case(title, blob, [v["label"] for v in valid_variants]))
             elif cat == "switch":
                 rec.update(detect_switch_meta(title, blob))
             elif cat == "keycap":
@@ -776,11 +1000,9 @@ def main() -> None:
             elif cat == "wrist_rest":
                 rec["form_factor"] = detect_form_factor(title, blob)
 
-            # Build concise human subtitle/highlights (no prices!)
-            summary = item.get("description") or ""
-            if len(summary) > 180:
-                summary = summary[:177].rsplit(" ", 1)[0] + "..."
-            rec["summary"] = summary
+            # NB: free-text shop descriptions are deliberately NOT exported (the UI never shows them and
+            # they are the most likely place for a price to sneak into the public catalog).
+            rec["title"] = scrub_prices(rec["title"])
             rec["_score"] = score_item(rec)
             candidates_by_cat[cat].append(rec)
 
@@ -868,6 +1090,7 @@ def main() -> None:
     for it in final_items:
         if not it.get("_palette_matched") and it["image"] in palette_cache:
             it["palette"] = palette_cache[it["image"]]
+        it["palette"] = ensure_legend_contrast(it["palette"])
         it.pop("_palette_matched", None)
         it.pop("_score", None)
 
@@ -876,7 +1099,7 @@ def main() -> None:
     vendor_counts = Counter(it["vendor"] for it in final_items)
     iso_boards = sum(1 for it in final_items if it["category"] == "board" and "ISO-DE" in it["layouts"])
     iso_keycaps = sum(1 for it in final_items if it["category"] == "keycap" and "ISO-DE" in it["layouts"])
-    barebones = sum(1 for it in final_items if it["category"] == "board" and it.get("build_type") == "barebone")
+    barebones = sum(1 for it in final_items if it["category"] == "board" and it.get("barebone_option"))
     sandwich_boards = sum(1 for it in final_items if it["category"] == "board" and it.get("mount_style") == "sandwich")
     translucent_boards = sum(1 for it in final_items if it["category"] == "board" and it.get("translucent"))
     cute_items = sum(1 for it in final_items if "cute" in it.get("themes", []) or "cat" in it.get("themes", []) or "bear" in it.get("themes", []))

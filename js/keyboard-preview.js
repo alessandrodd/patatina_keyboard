@@ -11,9 +11,11 @@
 
 const UNIT = 44; // 1u width/height in SVG coordinates
 const GAP = 4;
+// Horizontal gap between the two halves of the Alice / split alphas (in key units)
+const ALICE_GAP = 0.5;
 
 /** Build key specs for the core 60% / 65% / 75% / TKL / Full / Alice layouts. */
-function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
+export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
   const isISO = layoutMode === "ISO-DE";
   const keys = [];
   const addKey = (id, label, sub, x, y, w = 1, h = 1, role = "alpha", code = "", shape = "rect") => {
@@ -30,13 +32,13 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     if (formFactor === "75%") {
       const fLabels = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
       fLabels.forEach((lbl, i) => {
-        const groupGap = i >= 8 ? 0.45 : i >= 4 ? 0.22 : 0.22;
-        addKey(`f${i + 1}`, lbl, "", 1.15 + i * 1.0 + groupGap, 0, 1, 1, i >= 4 && i < 8 ? "mod" : "alpha", `F${i + 1}`);
+        // three groups of four with a half-unit gap; the row ends before the DEL/knob column at x = 15
+        addKey(`f${i + 1}`, lbl, "", 1.5 + i + Math.floor(i / 4) * 0.5, 0, 1, 1, i >= 4 && i < 8 ? "mod" : "alpha", `F${i + 1}`);
       });
       if (hasKnob) {
-        addKey("knob", "VOL", "", 14.9, 0, 1, 1, "knob", "", "knob");
+        addKey("knob", "VOL", "", 15, 0, 1, 1, "knob", "", "knob");
       } else {
-        addKey("del-top", "DEL", "", 14.9, 0, 1, 1, "mod", "Delete");
+        addKey("del-top", "DEL", "", 15, 0, 1, 1, "mod", "Delete");
       }
     } else {
       // TKL & Full standard F-row clusters
@@ -84,7 +86,7 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
 
   numRow.forEach(([lbl, code], i) => {
     const isEsc = i === 0 && !hasFnRow;
-    const xPos = isAlice && i >= 7 ? i + 0.85 : i;
+    const xPos = isAlice && i >= 7 ? i + ALICE_GAP : i;
     addKey(
       isEsc ? "esc" : `num-${i}`,
       isEsc ? "ESC" : lbl,
@@ -97,7 +99,7 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
       isEsc ? "Escape" : code
     );
   });
-  addKey("bksp", "⌫", "", isAlice ? 13.85 : 13, rowOffsetY, 2, 1, "mod", "Backspace");
+  addKey("bksp", "⌫", "", isAlice ? 13 + ALICE_GAP : 13, rowOffsetY, 2, 1, "mod", "Backspace");
 
   // Row 1: QWERTY / QWERTZ
   addKey("tab", "TAB", "", 0, rowOffsetY + 1, 1.5, 1, "mod", "Tab");
@@ -108,16 +110,16 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO", "KeyP", "BracketLeft", "BracketRight",
   ];
   r1.forEach((lbl, i) => {
-    const xPos = isAlice && i >= 5 ? 1.5 + i + 0.85 : 1.5 + i;
+    const xPos = isAlice && i >= 5 ? 1.5 + i + ALICE_GAP : 1.5 + i;
     addKey(`r1-${i}`, lbl, "", xPos, rowOffsetY + 1, 1, 1, "alpha", r1Codes[i]);
   });
 
   if (isISO) {
     // True L-shaped ISO Enter spanning Row 1 & Row 2!
-    const isoX = isAlice ? 14.35 : 13.5;
+    const isoX = isAlice ? 13.5 + ALICE_GAP : 13.5;
     addKey("enter", "↵", "ISO", isoX, rowOffsetY + 1, 1.5, 2, "accent", "Enter", "iso-enter");
   } else {
-    const bsX = isAlice ? 14.35 : 13.5;
+    const bsX = isAlice ? 13.5 + ALICE_GAP : 13.5;
     addKey("backslash", "\\", "", bsX, rowOffsetY + 1, 1.5, 1, "alpha", "Backslash");
   }
 
@@ -130,12 +132,12 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon", "Quote", "Backslash",
   ];
   r2.forEach((lbl, i) => {
-    const xPos = isAlice && i >= 5 ? 1.75 + i + 0.85 : 1.75 + i;
+    const xPos = isAlice && i >= 5 ? 1.75 + i + ALICE_GAP : 1.75 + i;
     addKey(`r2-${i}`, lbl, "", xPos, rowOffsetY + 2, 1, 1, "alpha", r2Codes[i]);
   });
 
   if (!isISO) {
-    const entX = isAlice ? 13.6 : 12.75;
+    const entX = isAlice ? 12.75 + ALICE_GAP : 12.75;
     addKey("enter", "ENTER", "", entX, rowOffsetY + 2, 2.25, 1, "accent", "Enter");
   }
 
@@ -152,7 +154,7 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     : ["Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"];
   const r3Codes = ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash"];
   r3.forEach((lbl, i) => {
-    const xPos = isAlice && i >= 5 ? 2.25 + i + 0.85 : 2.25 + i;
+    const xPos = isAlice && i >= 5 ? 2.25 + i + ALICE_GAP : 2.25 + i;
     addKey(`r3-${i}`, lbl, "", xPos, rowOffsetY + 3, 1, 1, "alpha", r3Codes[i]);
   });
 
@@ -160,8 +162,8 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     addKey("rshift", "⇧", "", 12.25, rowOffsetY + 3, 1.75, 1, "mod", "ShiftRight");
     addKey("up", "↑", "", 14.0, rowOffsetY + 3, 1, 1, "mod", "ArrowUp");
   } else if (isAlice) {
-    addKey("rshift", "⇧", "", 13.1, rowOffsetY + 3, 1.75, 1, "mod", "ShiftRight");
-    addKey("up", "↑", "", 14.95, rowOffsetY + 3, 1, 1, "mod", "ArrowUp");
+    addKey("rshift", "⇧", "", 12.25 + ALICE_GAP, rowOffsetY + 3, 1.75, 1, "mod", "ShiftRight");
+    addKey("up", "↑", "", 14 + ALICE_GAP, rowOffsetY + 3, 1, 1, "mod", "ArrowUp");
   } else {
     addKey("rshift", "SHIFT", "", 12.25, rowOffsetY + 3, 2.75, 1, "mod", "ShiftRight");
   }
@@ -172,14 +174,16 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
   addKey("lalt", "ALT", "", 2.5, rowOffsetY + 4, 1.25, 1, "mod", "AltLeft");
 
   if (isAlice) {
+    // Split spacebar: 2.25u + FN + gap + 2.75u, then ALT GR / FN / CTRL, ending exactly where the arrow cluster starts
     addKey("space-l", "", "", 3.75, rowOffsetY + 4, 2.25, 1, "alpha", "Space");
-    addKey("fn-mid", "FN", "", 6.1, rowOffsetY + 4, 1, 1, "mod", "");
-    addKey("space-r", "", "", 7.6, rowOffsetY + 4, 2.75, 1, "alpha", "Space");
-    addKey("ralt", isISO ? "ALT GR" : "ALT", "", 10.35, rowOffsetY + 4, 1.25, 1, "mod", "AltRight");
-    addKey("rctrl", "CTRL", "", 11.6, rowOffsetY + 4, 1.25, 1, "mod", "ControlRight");
-    addKey("left", "←", "", 13.95, rowOffsetY + 4, 1, 1, "mod", "ArrowLeft");
-    addKey("down", "↓", "", 14.95, rowOffsetY + 4, 1, 1, "mod", "ArrowDown");
-    addKey("right", "→", "", 15.95, rowOffsetY + 4, 1, 1, "mod", "ArrowRight");
+    addKey("fn-mid", "FN", "", 6, rowOffsetY + 4, 1, 1, "mod", "");
+    addKey("space-r", "", "", 7 + ALICE_GAP, rowOffsetY + 4, 2.75, 1, "alpha", "Space");
+    addKey("ralt", isISO ? "ALT GR" : "ALT", "", 10.25, rowOffsetY + 4, 1.25, 1, "mod", "AltRight");
+    addKey("fn", "FN", "", 11.5, rowOffsetY + 4, 1, 1, "mod", "");
+    addKey("rctrl", "CTRL", "", 12.5, rowOffsetY + 4, 1, 1, "mod", "ControlRight");
+    addKey("left", "←", "", 13.5, rowOffsetY + 4, 1, 1, "mod", "ArrowLeft");
+    addKey("down", "↓", "", 14.5, rowOffsetY + 4, 1, 1, "mod", "ArrowDown");
+    addKey("right", "→", "", 15.5, rowOffsetY + 4, 1, 1, "mod", "ArrowRight");
   } else if (formFactor === "65%" || formFactor === "75%") {
     addKey("space", "", "", 3.75, rowOffsetY + 4, 6.25, 1, "alpha", "Space");
     addKey("ralt", isISO ? "ALT GR" : "ALT", "", 10.0, rowOffsetY + 4, 1, 1, "mod", "AltRight");
@@ -196,12 +200,14 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     addKey("rctrl", "CTRL", "", 13.75, rowOffsetY + 4, 1.25, 1, "mod", "ControlRight");
   }
 
-  // Right nav column for 65% and 75%
-  if (formFactor === "65%" || formFactor === "75%") {
-    addKey("nav-1", "DEL", "", 15.0, rowOffsetY, 1, 1, "mod", "Delete");
-    addKey("nav-2", "PGUP", "", 15.0, rowOffsetY + 1, 1, 1, "mod", "PageUp");
-    addKey("nav-3", "PGDN", "", 15.0, rowOffsetY + 2, 1, 1, "mod", "PageDown");
-    addKey("nav-4", "HOME", "", 15.0, rowOffsetY + 3, 1, 1, "mod", "Home");
+  // Right nav column for 65%, 75% and Alice (75% already has DEL / the knob in its function row)
+  if (formFactor === "65%" || formFactor === "75%" || isAlice) {
+    const navX = isAlice ? 15 + ALICE_GAP : 15.0;
+    const navKeys =
+      formFactor === "75%"
+        ? [["PGUP", "PageUp"], ["PGDN", "PageDown"], ["HOME", "Home"], ["END", "End"]]
+        : [["DEL", "Delete"], ["PGUP", "PageUp"], ["PGDN", "PageDown"], ["HOME", "Home"]];
+    navKeys.forEach(([lbl, code], i) => addKey(`nav-${i + 1}`, lbl, "", navX, rowOffsetY + i, 1, 1, "mod", code));
   }
 
   // TKL & Full navigation cluster
@@ -257,24 +263,64 @@ function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
 }
 
 function shadeHex(hex, amount) {
-  const clean = (hex || "#cccccc").replace("#", "");
-  const num = parseInt(clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean, 16);
-  if (Number.isNaN(num)) return "#cccccc";
-  const r = Math.max(0, Math.min(255, ((num >> 16) & 255) + amount));
-  const g = Math.max(0, Math.min(255, ((num >> 8) & 255) + amount));
-  const b = Math.max(0, Math.min(255, (num & 255) + amount));
+  const rgb = parseHex(hex) || [204, 204, 204];
+  const [r, g, b] = rgb.map((v) => Math.max(0, Math.min(255, v + amount)));
   return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
 }
 
-function contrastLegend(hex) {
-  const clean = (hex || "#eeeeee").replace("#", "");
+function parseHex(hex) {
+  let clean = String(hex || "").replace("#", "").trim();
+  if (clean.length === 3) clean = clean.split("").map((c) => c + c).join("");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
   const num = parseInt(clean, 16);
-  if (Number.isNaN(num)) return "#22252a";
-  const r = ((num >> 16) & 255) / 255;
-  const g = ((num >> 8) & 255) / 255;
-  const b = (num & 255) / 255;
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 0.48 ? "#23252A" : "#F5F6F8";
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+function relLuminance(hex) {
+  const rgb = parseHex(hex) || [238, 238, 238];
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a, b) {
+  const la = relLuminance(a);
+  const lb = relLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** Best of near-black / near-white for a background (WCAG contrast). */
+function contrastLegend(bg) {
+  return contrastRatio(bg, "#23252A") >= contrastRatio(bg, "#F5F6F8") ? "#23252A" : "#F5F6F8";
+}
+
+/** Use the keycap set's own legend colour, but only when it is actually readable on the key top. */
+function legendOn(bg, preferred) {
+  if (preferred && parseHex(preferred) && contrastRatio(bg, preferred) >= 4.2) return preferred;
+  return contrastLegend(bg);
+}
+
+function safeColor(value, fallback) {
+  return parseHex(value) ? (value.startsWith("#") ? value : `#${value}`) : fallback;
+}
+
+const KEY_NAMES = {
+  "⌫": "Backspace",
+  "⇧": "Shift",
+  "⌘": "Super",
+  "↵": "Enter",
+  "←": "Left arrow",
+  "→": "Right arrow",
+  "↑": "Up arrow",
+  "↓": "Down arrow",
+  "< >": "Less than / greater than",
+};
+
+function keyAriaLabel(k) {
+  if (k.id.startsWith("space")) return "Spacebar";
+  return `${KEY_NAMES[k.label] || k.label || k.id} key`;
 }
 
 function cuteGlyphSvg(themes, cx, cy, color) {
@@ -349,15 +395,20 @@ export class KeyboardPreview {
       case: "#E6DFD3",
     };
 
-    const caseColor =
-      caseColorOverride ||
-      board?.palette?.case ||
-      board?.palette?.mod ||
-      "#E5DFD5";
+    const caseColor = safeColor(
+      caseColorOverride || board?.palette?.case || board?.palette?.mod,
+      "#E5DFD5"
+    );
 
-    const deskmatPal = deskmat?.palette || null;
-    const cableColor = cable?.palette?.accent || cable?.palette?.mod || "#C85A46";
-    const wristColor = wristRest?.palette?.mod || "#8B6240";
+    const deskmatPal = deskmat?.palette
+      ? {
+          alpha: safeColor(deskmat.palette.alpha, "#F1EEE8"),
+          mod: safeColor(deskmat.palette.mod, "#DDD6C9"),
+          accent: safeColor(deskmat.palette.accent, "#C97B63"),
+        }
+      : null;
+    const cableColor = safeColor(cable?.palette?.accent || cable?.palette?.mod, "#C85A46");
+    const wristColor = safeColor(wristRest?.palette?.mod, "#8B6240");
 
     const artisanThemes = [
       ...(artisan?.themes || []),
@@ -376,9 +427,9 @@ export class KeyboardPreview {
     const kbWidth = cols * UNIT + padX * 2;
     const kbHeight = rows * UNIT + padY * 2;
 
-    const deskPadX = 64;
-    const topSpace = cable ? 62 : 28;
-    const bottomSpace = wristRest ? 76 : 26;
+    const deskPadX = deskmat ? 52 : cable ? 40 : 10;
+    const topSpace = cable ? 62 : deskmat ? 28 : 10;
+    const bottomSpace = wristRest ? 76 : deskmat ? 26 : 12;
     const svgW = kbWidth + deskPadX * 2;
     const svgH = kbHeight + topSpace + bottomSpace;
 
@@ -466,7 +517,7 @@ export class KeyboardPreview {
           const cx = px + pw / 2;
           const cy = py + ph / 2;
           return `
-            <g class="kb-key kb-knob" data-key-id="${k.id}" data-code="" data-kind="mod" role="button" tabindex="0">
+            <g class="kb-key kb-knob" data-key-id="${k.id}" data-code="" data-kind="mod" role="button" tabindex="-1" aria-label="Volume knob">
               <circle cx="${cx}" cy="${cy + 2}" r="18" fill="rgba(0,0,0,0.22)"/>
               <circle cx="${cx}" cy="${cy}" r="17" fill="${shadeHex(caseColor, -15)}" stroke="${shadeHex(caseColor, -40)}" stroke-width="2"/>
               <circle cx="${cx}" cy="${cy}" r="12.5" fill="${shadeHex(caseColor, 12)}" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
@@ -484,8 +535,9 @@ export class KeyboardPreview {
 
         const topFill = shadeHex(fill, 14);
         const sideFill = shadeHex(fill, -24);
-        const legendColor =
-          k.role === "alpha" ? keyPal.legend || contrastLegend(fill) : contrastLegend(fill);
+        // Alphas use the set's own legend colour (if readable on the key top); mods/accents always pick best contrast
+        const legendColor = k.role === "alpha" ? legendOn(topFill, keyPal.legend) : contrastLegend(topFill);
+        const keyAria = k.id === "esc" && hasCuteKeycap ? "Escape (cute accent key)" : keyAriaLabel(k);
         const keyKind =
           k.id.startsWith("space")
             ? "space"
@@ -521,7 +573,7 @@ export class KeyboardPreview {
             V ${py + 7} Q ${px + innerPad} ${py + 3} ${px + innerPad + 4} ${py + 3} Z
           `;
           return `
-            <g class="kb-key" data-key-id="${k.id}" data-code="${k.code}" data-kind="mod" role="button" tabindex="0">
+            <g class="kb-key" data-key-id="${k.id}" data-code="${k.code}" data-kind="mod" role="button" tabindex="-1" aria-label="${keyAria}">
               <path d="${outerPath}" fill="${sideFill}" stroke="rgba(0,0,0,0.16)" stroke-width="0.8"/>
               <path d="${innerPath}" fill="${topFill}"/>
               <text x="${px + topW - 18}" y="${py + 28}" text-anchor="middle" fill="${legendColor}"
@@ -538,7 +590,7 @@ export class KeyboardPreview {
         const fontSize = k.label.length >= 4 ? 8.5 : k.label.length >= 3 ? 9.5 : 11.5;
 
         return `
-          <g class="kb-key ${isArtisanEsc ? "kb-key-artisan" : ""}" data-key-id="${k.id}" data-code="${k.code}" data-kind="${keyKind}" role="button" tabindex="0">
+          <g class="kb-key ${isArtisanEsc ? "kb-key-artisan" : ""}" data-key-id="${k.id}" data-code="${k.code}" data-kind="${keyKind}" role="button" tabindex="-1" aria-label="${keyAria}">
             <rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="6.5"
                   fill="${sideFill}" stroke="rgba(0,0,0,0.16)" stroke-width="0.8"/>
             <rect x="${px + 3.2}" y="${py + 2.4}" width="${pw - 6.4}" height="${ph - 7.4}" rx="4.5"
@@ -570,8 +622,8 @@ export class KeyboardPreview {
         : "";
 
     this.container.innerHTML = `
-      <svg class="kb-svg" viewBox="0 0 ${svgW} ${svgH}" role="img"
-           aria-label="Interactive ${layoutMode} ${formFactor} mechanical keyboard preview">
+      <svg class="kb-svg" viewBox="0 0 ${svgW} ${svgH}" style="--kb-w:${Math.round(svgW)}" role="group"
+           aria-label="Interactive ${layoutMode} ${formFactor} mechanical keyboard preview. Use the arrow keys to move between keys and Enter or Space to press.">
         <defs>
           <filter id="kbShadow" x="-8%" y="-8%" width="118%" height="126%">
             <feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#1E1B18" flood-opacity="0.22"/>
@@ -610,15 +662,44 @@ export class KeyboardPreview {
 
     // Bind pointer events & physical keycode lookup
     this.codeToEl.clear();
-    this.container.querySelectorAll(".kb-key").forEach((el) => {
+    const keyEls = Array.from(this.container.querySelectorAll(".kb-key"));
+    keyEls.forEach((el, idx) => {
       const code = el.dataset.code;
       if (code) {
         if (!this.codeToEl.has(code)) this.codeToEl.set(code, []);
         this.codeToEl.get(code).push(el);
       }
-      el.addEventListener("pointerdown", () => {
+      if (idx === 0) el.setAttribute("tabindex", "0"); // roving tabindex: one tab stop for the whole board
+
+      const press = () => {
         this._pressEl(el);
         this.onKeyTrigger(el.dataset.kind || "alpha", el.dataset.keyId || "");
+      };
+      // Mouse / pen: react instantly on pointerdown. Touch: react on pointerup so that swiping the (horizontally
+      // scrollable) keyboard on a phone does not machine-gun clicks; a scroll fires pointercancel instead.
+      el.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch") return;
+        press();
+      });
+      el.addEventListener("pointerup", (e) => {
+        if (e.pointerType === "touch") press();
+      });
+      el.addEventListener("keydown", (e) => {
+        if (e.repeat) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          press();
+        } else if (["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) {
+          e.preventDefault();
+          let next = idx;
+          if (e.key === "ArrowRight") next = Math.min(keyEls.length - 1, idx + 1);
+          if (e.key === "ArrowLeft") next = Math.max(0, idx - 1);
+          if (e.key === "Home") next = 0;
+          if (e.key === "End") next = keyEls.length - 1;
+          keyEls.forEach((k) => k.setAttribute("tabindex", "-1"));
+          keyEls[next].setAttribute("tabindex", "0");
+          keyEls[next].focus();
+        }
       });
     });
   }
