@@ -307,20 +307,20 @@ function safeColor(value, fallback) {
 }
 
 const KEY_NAMES = {
-  "⌫": "Cancella",
-  "⇧": "Maiusc",
+  "⌫": "Backspace",
+  "⇧": "Shift",
   "⌘": "Super",
-  "↵": "Invio",
-  "←": "Freccia sinistra",
-  "→": "Freccia destra",
-  "↑": "Freccia su",
-  "↓": "Freccia giù",
-  "< >": "Minore / maggiore",
+  "↵": "Enter",
+  "←": "Left arrow",
+  "→": "Right arrow",
+  "↑": "Up arrow",
+  "↓": "Down arrow",
+  "< >": "Less than / greater than",
 };
 
 function keyAriaLabel(k) {
-  if (k.id.startsWith("space")) return "Barra spaziatrice";
-  return `Tasto ${KEY_NAMES[k.label] || k.label || k.id}`;
+  if (k.id.startsWith("space")) return "Spacebar";
+  return `${KEY_NAMES[k.label] || k.label || k.id} key`;
 }
 
 function cuteGlyphSvg(themes, cx, cy, color) {
@@ -537,7 +537,7 @@ export class KeyboardPreview {
         const sideFill = shadeHex(fill, -24);
         // Alphas use the set's own legend colour (if readable on the key top); mods/accents always pick best contrast
         const legendColor = k.role === "alpha" ? legendOn(topFill, keyPal.legend) : contrastLegend(topFill);
-        const keyAria = k.id === "esc" && hasCuteKeycap ? "Escape (tasto decorativo)" : keyAriaLabel(k);
+        const keyAria = k.id === "esc" && hasCuteKeycap ? "Escape (cute accent key)" : keyAriaLabel(k);
         const keyKind =
           k.id.startsWith("space")
             ? "space"
@@ -623,7 +623,7 @@ export class KeyboardPreview {
 
     this.container.innerHTML = `
       <svg class="kb-svg" viewBox="0 0 ${svgW} ${svgH}" style="--kb-w:${Math.round(svgW)}" role="group"
-           aria-label="Anteprima interattiva tastiera meccanica ${layoutMode} ${formFactor}. Usa le frecce per spostarti tra i tasti e Invio o Spazio per premerli.">
+           aria-label="Interactive ${layoutMode} ${formFactor} mechanical keyboard preview. Use the arrow keys to move between keys and Enter or Space to press.">
         <defs>
           <filter id="kbShadow" x="-8%" y="-8%" width="118%" height="126%">
             <feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#1E1B18" flood-opacity="0.22"/>

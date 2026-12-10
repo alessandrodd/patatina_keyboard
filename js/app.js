@@ -6,6 +6,17 @@ const WELCOME_SEEN_KEY = "keeb_welcome_seen_v2";
 const LAYOUTS = ["ANSI", "ISO-IT"];
 const SLOT_IDS = ["board", "switch", "keycap", "artisan", "deskmat", "cable", "wrist_rest", "stabilizer"];
 const SLOT_LABELS = {
+  board: "Board / Kit",
+  switch: "Switches",
+  keycap: "Keycaps",
+  artisan: "Artisan Esc",
+  deskmat: "Deskmat",
+  cable: "Coiled Cable",
+  wrist_rest: "Wrist Rest",
+  stabilizer: "Stabilizers",
+};
+// Italian slot headings kept specifically for the pre-filled Italian WhatsApp message
+const WHATSAPP_SLOT_LABELS = {
   board: "Base / Kit",
   switch: "Switch",
   keycap: "Keycap",
@@ -21,7 +32,7 @@ const WHATSAPP_MAX_ENCODED = 3000;
 const NOTE_MAX_CHARS = 300;
 
 const DEFAULT_CONFIG = {
-  appTitle: "La Tua Tastiera dei Sogni",
+  appTitle: "Build Your Dream Keyboard",
   subtitle: "Buon Natale, Patatina — scegli ogni dettaglio, prova il suono dei tasti e mandami la tua creazione.",
   recipientName: "",
   welcomeTitle: "Buon Natale! 🎄✨",
@@ -45,50 +56,27 @@ const COUNTRY_FLAG = {
 };
 
 const SOUND_DESCRIPTIONS = {
-  creamy: "Cremoso & morbido",
-  thocky: "Profondo (thocky)",
-  clacky: "Brillante (clacky)",
-  tactile: "Tattile definito",
-  silent: "Silenzioso",
-  clicky: "Clicky classico",
-};
-
-const SWITCH_TYPE_LABELS = {
-  linear: "Lineare",
-  tactile: "Tattile",
-  silent: "Silenzioso",
-  clicky: "Clicky",
-};
-
-const MATERIAL_LABELS = {
-  aluminum: "Alluminio",
-  acrylic: "Acrilico",
-  polycarbonate: "Policarbonato",
-  wood: "Legno",
-  abs: "ABS",
-};
-
-const MOUNT_LABELS = {
-  gasket: "Gasket mount",
-  sandwich: "Sandwich mount",
-  top: "Top mount",
-  tray: "Tray mount",
-  "o-ring": "O-ring mount",
+  creamy: "Creamy & marbly",
+  thocky: "Deep & thocky",
+  clacky: "Bright & clacky",
+  tactile: "Crisp tactile bump",
+  silent: "Whisper quiet",
+  clicky: "Classic clicky",
 };
 
 const STEPS = [
-  { id: "board", label: "1. Base / Kit", short: "Base", required: true },
-  { id: "switch", label: "2. Switch", short: "Switch", required: true },
-  { id: "keycap", label: "3. Keycap", short: "Keycap", required: true },
-  { id: "artisan", label: "4. Tasto Artisan", short: "Artisan", required: false },
-  { id: "extras", label: "5. Extra", short: "Extra", required: false },
+  { id: "board", label: "1. Board / Kit", short: "Board", required: true },
+  { id: "switch", label: "2. Switches", short: "Switches", required: true },
+  { id: "keycap", label: "3. Keycaps", short: "Keycaps", required: true },
+  { id: "artisan", label: "4. Artisan Esc", short: "Artisan", required: false },
+  { id: "extras", label: "5. Extras", short: "Extras", required: false },
 ];
 
 const EXTRA_SUBTABS = [
-  { id: "deskmat", label: "Tappetini" },
-  { id: "cable", label: "Cavi a Spirale" },
-  { id: "wrist_rest", label: "Poggiapolsi" },
-  { id: "stabilizer", label: "Stabilizzatori" },
+  { id: "deskmat", label: "Deskmats" },
+  { id: "cable", label: "Coiled Cables" },
+  { id: "wrist_rest", label: "Wrist Rests" },
+  { id: "stabilizer", label: "Stabilizers" },
 ];
 
 const appState = {
@@ -256,20 +244,20 @@ function getCompatWarnings() {
   };
 
   if (board && !(board.layouts || []).includes(layout)) {
-    warnings.push(`La base scelta supporta solo ${board.layouts.join("/")} (non ${layout}).`);
+    warnings.push(`Your board is ${board.layouts.join("/")} only (not ${layout}).`);
   } else if (boardSel && !optionFits(boardSel)) {
-    warnings.push(`L'opzione base “${boardSel.variantLabel}” non ha layout ${layout}.`);
+    warnings.push(`The board option “${boardSel.variantLabel}” is not a ${layout} layout.`);
   }
   if (kc && !(kc.layouts || []).includes(layout)) {
-    warnings.push(`Questo set di keycap è solo ${kc.layouts.join("/")}: potrebbero mancare i tasti ${layout}.`);
+    warnings.push(`Your keycap set is ${kc.layouts.join("/")} only, so it may lack ${layout} legends.`);
   } else if (kcSel && !optionFits(kcSel)) {
-    warnings.push(`L'opzione keycap “${kcSel.variantLabel}” non è un kit ${layout}.`);
+    warnings.push(`The keycap option “${kcSel.variantLabel}” is not a ${layout} kit.`);
   }
   if (board && sw && board.socket_type !== sw.socket_type) {
-    warnings.push(`Attacco switch diverso: la base usa switch ${socket(board.socket_type)}, questi sono ${socket(sw.socket_type)}.`);
+    warnings.push(`Switch mismatch: the board takes ${socket(board.socket_type)} switches, these are ${socket(sw.socket_type)}.`);
   }
   if (board && kc && board.socket_type !== kc.socket_type) {
-    warnings.push(`Attacco keycap diverso: la base è ${socket(board.socket_type)}, i keycap sono ${socket(kc.socket_type)}.`);
+    warnings.push(`Keycap mismatch: the board is ${socket(board.socket_type)}, the keycaps are ${socket(kc.socket_type)}.`);
   }
   return warnings;
 }
@@ -448,7 +436,7 @@ function buildWhatsAppMessage(mode = "full") {
     const title = mode === "minimal" ? shorten(item.title, 48) : item.title;
     const option = hasOption ? shorten(variantLabel, mode === "full" ? 120 : 60) : "";
     if (mode === "full") {
-      lines.push(`${slotEmoji[slot]} ${SLOT_LABELS[slot]}: ${title}${option ? ` — Opzione: ${option}` : ""}`);
+      lines.push(`${slotEmoji[slot]} ${WHATSAPP_SLOT_LABELS[slot]}: ${title}${option ? ` — Opzione: ${option}` : ""}`);
       lines.push(`   Negozio: ${item.vendor} (${item.country})`);
       lines.push(`   Link: ${item.url}`);
       lines.push("");
@@ -561,18 +549,15 @@ function renderStage() {
   // Stage badges
   const metaEl = document.getElementById("stageMetaBadges");
   const badges = [
-    `<span class="meta-pill is-accent">${appState.layoutMode === "ISO-IT" ? "ISO-IT (Italiano)" : "ANSI (US QWERTY)"}</span>`,
-    `<span class="meta-pill">${escHtml(board ? board.form_factor : "Anteprima 75%")}</span>`,
+    `<span class="meta-pill is-accent">${appState.layoutMode === "ISO-IT" ? "ISO-IT (Italian)" : "ANSI (US QWERTY)"}</span>`,
+    `<span class="meta-pill">${escHtml(board ? board.form_factor : "75% Preview")}</span>`,
   ];
   if (board) {
-    const styleParts = [board.build_type === "barebone" ? "Kit Barebone" : "Base Hotswap"];
-    if (board.mount_style && board.mount_style !== "unspecified") {
-      styleParts.push(MOUNT_LABELS[board.mount_style] || board.mount_style);
-    }
-    if (board.translucent) styleParts.push("Traslucido / Ice");
-    else if (board.material && board.material !== "unspecified") {
-      styleParts.push(MATERIAL_LABELS[board.material] || board.material);
-    }
+    const styleParts = [board.build_type === "barebone" ? "Barebone Kit" : "Hotswap Board"];
+    if (board.mount_style === "sandwich") styleParts.push("Sandwich Mount");
+    else if (board.mount_style && board.mount_style !== "unspecified") styleParts.push(`${board.mount_style} mount`);
+    if (board.translucent) styleParts.push("Translucent / Ice");
+    else if (board.material && board.material !== "unspecified") styleParts.push(board.material);
     badges.push(`<span class="meta-pill">${escHtml(styleParts.join(" · "))}</span>`);
   }
   if (sw) {
@@ -610,7 +595,7 @@ function renderStage() {
   const warnings = getCompatWarnings();
   if (warnings.length) {
     warnBox.hidden = false;
-    warnBox.innerHTML = `<strong>Occhio alla compatibilità:</strong> ${warnings.map(escHtml).join(" ")}`;
+    warnBox.innerHTML = `<strong>Heads-up:</strong> ${warnings.map(escHtml).join(" ")}`;
   } else {
     warnBox.hidden = true;
   }
@@ -620,14 +605,14 @@ function renderStage() {
 
 function renderMoodboard(container) {
   const slots = [
-    ["board", "Base / Kit"],
-    ["switch", "Switch"],
-    ["keycap", "Keycap"],
-    ["artisan", "Tasto Esc Artisan"],
-    ["deskmat", "Tappetino"],
-    ["cable", "Cavo a Spirale"],
-    ["wrist_rest", "Poggiapolsi"],
-    ["stabilizer", "Stabilizzatori"],
+    ["board", "Board / Kit"],
+    ["switch", "Switches"],
+    ["keycap", "Keycaps"],
+    ["artisan", "Artisan Esc"],
+    ["deskmat", "Deskmat"],
+    ["cable", "Coiled Cable"],
+    ["wrist_rest", "Wrist Rest"],
+    ["stabilizer", "Stabilizers"],
   ];
 
   const cards = slots
@@ -637,7 +622,7 @@ function renderMoodboard(container) {
         return `
           <button type="button" class="mood-card is-empty" data-jump-slot="${slot}">
             <span class="mood-slot">${label}</span>
-            <span class="mood-empty-hint">+ Scegli ${label}</span>
+            <span class="mood-empty-hint">+ Choose ${label}</span>
           </button>`;
       }
       const img = getSelectedImage(slot);
@@ -685,14 +670,14 @@ function clearSlot(slot) {
 function renderBuildDock() {
   const dockEl = document.getElementById("buildDockSlots");
   const coreSlots = [
-    ["board", "Base"],
-    ["switch", "Switch"],
-    ["keycap", "Keycap"],
+    ["board", "Board"],
+    ["switch", "Switches"],
+    ["keycap", "Keycaps"],
     ["artisan", "Artisan"],
-    ["deskmat", "Tappetino"],
-    ["cable", "Cavo"],
-    ["wrist_rest", "Poggiapolsi"],
-    ["stabilizer", "Stab"],
+    ["deskmat", "Deskmat"],
+    ["cable", "Cable"],
+    ["wrist_rest", "Wrist Rest"],
+    ["stabilizer", "Stabs"],
   ];
 
   let pickedCount = 0;
@@ -709,14 +694,14 @@ function renderBuildDock() {
       return `
         <div class="dock-pill ${sel ? "is-filled" : ""}">
           <button type="button" class="dock-main" data-jump-slot="${slot}"
-                  aria-label="${sel ? `${label}: ${escHtml(sel.item.title)}. Cambia` : `Scegli ${label}`}">
+                  aria-label="${sel ? `${label}: ${escHtml(sel.item.title)}. Change` : `Choose ${label}`}">
             ${sel ? `<img src="${escHtml(thumbUrl(img, 120))}" alt="" class="dock-thumb" decoding="async"/>` : `<span class="dock-dot"></span>`}
             <span class="dock-text">
               <span class="dock-label">${label}</span>
-              <span class="dock-val">${sel ? escHtml(sel.item.title) : "Da scegliere"}</span>
+              <span class="dock-val">${sel ? escHtml(sel.item.title) : "Not chosen"}</span>
             </span>
           </button>
-          ${sel ? `<button type="button" class="dock-clear" data-clear-slot="${slot}" title="Rimuovi ${label}" aria-label="Rimuovi ${label}">×</button>` : ""}
+          ${sel ? `<button type="button" class="dock-clear" data-clear-slot="${slot}" title="Remove ${label}" aria-label="Remove ${label}">×</button>` : ""}
         </div>
       `;
     })
@@ -732,10 +717,10 @@ function renderBuildDock() {
   const doneBtn = document.getElementById("finishBuildBtn");
   const progressText =
     pickedCount === 0
-      ? "Scegli i componenti ✨"
+      ? "Pick parts to finish ✨"
       : corePicked === 3
-        ? `Ho finito! Invia lista (${pickedCount} pezzi) 🎁`
-        : `Ho finito (${pickedCount} scelti) 🎁`;
+        ? `I'm Done! Send Build (${pickedCount} parts) 🎁`
+        : `I'm Done (${pickedCount} picked) 🎁`;
   doneBtn.textContent = progressText;
   doneBtn.disabled = pickedCount === 0;
 }
@@ -759,7 +744,7 @@ function renderStepTabs() {
       <button type="button" class="step-tab ${isActive ? "is-active" : ""} ${isDone ? "is-done" : ""}" data-step="${s.id}" ${isActive ? 'aria-current="step"' : ""}>
         <span class="step-check">${isDone ? "✓" : ""}</span>
         <span>${s.label}</span>
-        ${!s.required ? `<span class="step-opt">Opzionale</span>` : ""}
+        ${!s.required ? `<span class="step-opt">Optional</span>` : ""}
       </button>
     `;
   }).join("");
@@ -821,7 +806,7 @@ function renderContextualFilters() {
   if (cat === "board") {
     bar.innerHTML =
       chipGroup("formFactor", [
-        ["all", "Tutti i formati"],
+        ["all", "All Sizes"],
         ["60%", "60%"],
         ["65%", "65%"],
         ["75%", "75%"],
@@ -830,60 +815,60 @@ function renderContextualFilters() {
         ["Alice / Split", "Alice / Split"],
       ]) +
       chipGroup("boardStyle", [
-        ["all", "Tutti gli stili"],
+        ["all", "All Styles"],
         ["yunzii", "🐾 YUNZII"],
-        ["barebone", "Kit Barebone & DIY"],
-        ["sandwich_acrylic", "Sandwich & Traslucido / Ice"],
-        ["high", "Profilo Alto"],
-        ["low", "Profilo Basso"],
+        ["barebone", "Barebone & DIY Kits"],
+        ["sandwich_acrylic", "Sandwich & Translucent / Ice"],
+        ["high", "High-Profile"],
+        ["low", "Low-Profile"],
         ["wireless", "Wireless"],
-        ["cute", "Carine & Pastello"],
+        ["cute", "Cute & Pastel"],
       ]);
   } else if (cat === "switch") {
     bar.innerHTML =
       chipGroup("switchType", [
-        ["all", "Tutti i tipi"],
-        ["linear", "Lineari (Fluidi)"],
-        ["tactile", "Tattili (Con scatto)"],
-        ["silent", "Silenziosi"],
+        ["all", "All Feel Types"],
+        ["linear", "Linear (Smooth)"],
+        ["tactile", "Tactile (Bumpy)"],
+        ["silent", "Silent (Quiet)"],
         ["clicky", "Clicky"],
       ]) +
       chipGroup("soundProfile", [
-        ["all", "Tutti i suoni"],
-        ["creamy", "Cremoso"],
-        ["thocky", "Profondo (Thocky)"],
-        ["clacky", "Brillante (Clacky)"],
-        ["silent", "Silenzioso"],
+        ["all", "All Sounds"],
+        ["creamy", "Creamy"],
+        ["thocky", "Deep Thocky"],
+        ["clacky", "Bright Clacky"],
+        ["silent", "Whisper Silent"],
       ]);
   } else if (cat === "keycap") {
     bar.innerHTML =
       chipGroup("keycapTheme", [
-        ["all", "Tutti gli stili"],
+        ["all", "All Vibes"],
         ["yunzii", "🐾 YUNZII"],
-        ["cat_bear", "🐱 Gatti & Orsetti"],
-        ["cute_pastel", "🌸 Carini & Pastello"],
-        ["botanical", "🌿 Botanico"],
-        ["cozy", "☕ Caldi & Cozy"],
-        ["retro", "📼 Retrò"],
-        ["translucent", "✨ Traslucidi"],
+        ["cat_bear", "🐱 Cat & Bear"],
+        ["cute_pastel", "🌸 Cute & Pastel"],
+        ["botanical", "🌿 Botanical"],
+        ["cozy", "☕ Cozy & Warm"],
+        ["retro", "📼 Retro"],
+        ["translucent", "✨ Translucent"],
         ["minimal", "⬜ Minimal"],
-        ["dark", "⬛ Scuri"],
+        ["dark", "⬛ Dark"],
       ]) +
       chipGroup("keycapProfile", [
-        ["all", "Tutti i profili"],
+        ["all", "All Profiles"],
         ["Cherry", "Cherry"],
-        ["MOA", "MOA (Tondeggianti)"],
+        ["MOA", "MOA (Cute Rounded)"],
         ["XDA", "XDA"],
         ["OEM", "OEM"],
-        ["SA", "SA (Alti)"],
+        ["SA", "SA (High Sculpted)"],
         ["KAT", "KAT"],
       ]);
   } else if (cat === "artisan") {
     bar.innerHTML = chipGroup("artisanTheme", [
-      ["all", "Tutti gli Artisan"],
+      ["all", "All Artisans"],
       ["yunzii", "🐾 YUNZII"],
-      ["cat_bear", "🐱 Gatti & Orsetti"],
-      ["cute", "🌸 Carini & Cozy"],
+      ["cat_bear", "🐱 Cat & Bear"],
+      ["cute", "🌸 Cute & Cozy"],
     ]);
   } else {
     bar.innerHTML = "";
@@ -904,33 +889,32 @@ function buildItemTags(item) {
   if (item.category === "board") {
     tags.push(item.form_factor);
     if ((item.layouts || []).includes("ISO-IT")) tags.push("ISO-IT");
-    if (item.build_type === "barebone") tags.push("Kit Barebone");
-    else if (item.barebone_option) tags.push("Opzione Barebone");
-    if (item.mount_style && item.mount_style !== "unspecified") {
-      tags.push(MOUNT_LABELS[item.mount_style] || item.mount_style);
-    }
-    if (item.translucent) tags.push("Traslucido");
-    else if (item.profile_height === "high") tags.push("Profilo Alto");
-    if (item.has_knob) tags.push("Manopola");
+    if (item.build_type === "barebone") tags.push("Barebone Kit");
+    else if (item.barebone_option) tags.push("Barebone option");
+    if (item.mount_style === "sandwich") tags.push("Sandwich Mount");
+    else if (item.mount_style && item.mount_style !== "unspecified") tags.push(`${item.mount_style} mount`);
+    if (item.translucent) tags.push("Translucent");
+    else if (item.profile_height === "high") tags.push("High-Profile");
+    if (item.has_knob) tags.push("Knob");
     if (item.wireless) tags.push("Wireless");
   } else if (item.category === "switch") {
-    tags.push(SWITCH_TYPE_LABELS[item.switch_type] || item.switch_type || "");
+    tags.push(item.switch_type ? item.switch_type[0].toUpperCase() + item.switch_type.slice(1) : "");
     tags.push(SOUND_DESCRIPTIONS[item.sound_profile] || item.sound_profile);
     if (item.actuation_g) tags.push(`${item.actuation_g}g`);
-    if (item.factory_lubed) tags.push("Pre-lubrificati");
+    if (item.factory_lubed) tags.push("Factory Lubed");
   } else if (item.category === "keycap") {
-    tags.push(`Profilo ${item.profile}`);
+    tags.push(`${item.profile} Profile`);
     if ((item.layouts || []).includes("ISO-IT")) tags.push("ISO-IT ✓");
     tags.push(item.material);
-    if (item.shine_through) tags.push("Retroilluminati");
+    if (item.shine_through) tags.push("Shine-Through");
   } else if (item.category === "artisan") {
-    tags.push("Tasto Esc 1u");
+    tags.push("1u Esc Accent");
   }
 
   for (const th of item.themes || []) {
-    if (th === "cat") tags.push("🐱 Gatto");
-    else if (th === "bear") tags.push("🐻 Orsetto");
-    else if (th === "cute" && !tags.includes("🐱 Gatto") && !tags.includes("🐻 Orsetto")) tags.push("✨ Carino");
+    if (th === "cat") tags.push("🐱 Cat");
+    else if (th === "bear") tags.push("🐻 Bear");
+    else if (th === "cute" && !tags.includes("🐱 Cat") && !tags.includes("🐻 Bear")) tags.push("✨ Cute");
   }
   return tags.filter(Boolean).slice(0, 5);
 }
@@ -953,13 +937,13 @@ function renderCatalog() {
   }
 
   const items = getFilteredItems();
-  countEl.textContent = `${items.length} ${items.length === 1 ? "opzione disponibile" : "opzioni disponibili"}${appState.stockDateText ? ` (agg. ${appState.stockDateText})` : ""}`;
+  countEl.textContent = `${items.length} option${items.length === 1 ? "" : "s"} in stock${appState.stockDateText ? ` (checked ${appState.stockDateText})` : ""}`;
 
   if (!items.length) {
     grid.innerHTML = `
       <div class="empty-state">
-        <p>Nessun componente corrisponde a questi filtri al momento.</p>
-        <button type="button" class="btn-secondary" id="resetFiltersBtn">Azzera filtri</button>
+        <p>No parts match those exact filters right now.</p>
+        <button type="button" class="btn-secondary" id="resetFiltersBtn">Reset Filters</button>
       </div>`;
     document.getElementById("resetFiltersBtn")?.addEventListener("click", () => {
       appState.searchQuery = "";
@@ -994,7 +978,7 @@ function renderCatalog() {
 
       const paletteDots =
         item.palette && ["board", "keycap", "artisan", "deskmat", "cable"].includes(item.category)
-          ? `<div class="palette-dots" title="Palette colori anteprima" aria-hidden="true">
+          ? `<div class="palette-dots" title="Preview colour palette" aria-hidden="true">
                <span style="background:${escHtml(item.palette.alpha)}"></span>
                <span style="background:${escHtml(item.palette.mod)}"></span>
                <span style="background:${escHtml(item.palette.accent)}"></span>
@@ -1003,7 +987,7 @@ function renderCatalog() {
 
       const variantSelect =
         options.length > 1
-          ? `<select class="variant-select" data-variant-for="${escHtml(item.id)}" aria-label="Opzione per ${escHtml(item.title)}">
+          ? `<select class="variant-select" data-variant-for="${escHtml(item.id)}" aria-label="Option for ${escHtml(item.title)}">
                ${options
                  .map(
                    (v) =>
@@ -1015,7 +999,7 @@ function renderCatalog() {
 
       const soundBtn =
         item.category === "switch"
-          ? `<button type="button" class="btn-hear" data-hear-profile="${escHtml(item.sound_profile)}" data-hear-id="${escHtml(item.id)}" title="Ascolta il suono dello switch">🔊 Ascolta</button>`
+          ? `<button type="button" class="btn-hear" data-hear-profile="${escHtml(item.sound_profile)}" data-hear-id="${escHtml(item.id)}" title="Preview switch sound">🔊 Hear</button>`
           : "";
 
       return `
@@ -1024,7 +1008,7 @@ function renderCatalog() {
             <img src="${escHtml(thumbUrl(displayImg))}" alt="${escHtml(item.title)}" loading="lazy" decoding="async"/>
             <span class="vendor-badge">${flag} ${escHtml(item.vendor)}</span>
             ${paletteDots}
-            ${!compat ? `<span class="compat-warn-badge">Altro layout / attacco</span>` : ""}
+            ${!compat ? `<span class="compat-warn-badge">Other layout / socket</span>` : ""}
           </div>
           <div class="part-body">
             <h3 class="part-title" title="${escHtml(item.title)}">${escHtml(item.title)}</h3>
@@ -1034,9 +1018,9 @@ function renderCatalog() {
             ${variantSelect}
             <div class="part-actions">
               ${soundBtn}
-              <a class="link-subtle" href="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer">Negozio ↗</a>
+              <a class="link-subtle" href="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer">View shop ↗</a>
               <button type="button" class="${isSelected ? "btn-picked" : "btn-pick"}" data-pick-id="${escHtml(item.id)}" aria-pressed="${isSelected}">
-                ${isSelected ? "✓ Scelto" : "Scegli"}
+                ${isSelected ? "✓ Selected" : "Select"}
               </button>
             </div>
           </div>
@@ -1113,7 +1097,7 @@ function renderCatalog() {
 
   if (items.length > visible.length) {
     loadMoreBtn.hidden = false;
-    loadMoreBtn.textContent = `Mostra altri (${items.length - visible.length} rimanenti)`;
+    loadMoreBtn.textContent = `Show more (${items.length - visible.length} remaining)`;
   } else {
     loadMoreBtn.hidden = true;
   }
@@ -1153,7 +1137,7 @@ function applySurpriseBuild() {
   if (!appState.catalog) return;
   // One accidental tap must never wipe a build she has been working on
   if (SLOT_IDS.some((slot) => appState.selection[slot])) {
-    const ok = window.confirm("“Ispirami” sostituirà i pezzi scelti finora con una combinazione a sorpresa. Vuoi continuare?");
+    const ok = window.confirm("Inspire Me will replace the parts you picked so far with a surprise build. Continue?");
     if (!ok) return;
   }
   const items = appState.catalog.items;
@@ -1251,7 +1235,7 @@ function openFinishModal() {
             <strong>${escHtml(sel.item.title)}</strong>
             <small>${showVariant ? `${escHtml(sel.variantLabel)} · ` : ""}${escHtml(sel.item.vendor)} (${escHtml(sel.item.country)})</small>
           </div>
-          <a href="${escHtml(sel.item.url)}" target="_blank" rel="noopener noreferrer" class="link-subtle">Negozio ↗</a>
+          <a href="${escHtml(sel.item.url)}" target="_blank" rel="noopener noreferrer" class="link-subtle">Shop ↗</a>
         </div>`;
   }).join("");
 
@@ -1267,10 +1251,10 @@ function openFinishModal() {
     if (payload.tooLong) {
       lengthNote.hidden = false;
       lengthNote.textContent =
-        "La lista è molto lunga e WhatsApp potrebbe tagliare il link. Per sicurezza tocca “Copia testo” e incollalo in chat.";
+        "This build is so big that WhatsApp may cut the link short. Tap “Copy Text” and paste it into the chat to be safe.";
     } else if (payload.mode !== "full") {
       lengthNote.hidden = false;
-      lengthNote.textContent = "Testo leggermente accorciato per il link WhatsApp. “Copia testo” include tutti i dettagli.";
+      lengthNote.textContent = "Shortened a little so the WhatsApp link keeps working. “Copy Text” has the full details.";
     } else {
       lengthNote.hidden = true;
     }
@@ -1329,7 +1313,7 @@ function installImageFallback() {
       }
       img.classList.add("is-broken");
       img.closest(".part-media, .mood-thumb, .summary-thumb-wrap")?.classList.add("img-failed");
-      img.alt = img.alt || "Foto non disponibile";
+      img.alt = img.alt || "Photo unavailable";
     },
     true
   );
@@ -1343,7 +1327,7 @@ function showFatalError(message) {
   const grid = document.getElementById("catalogGrid");
   if (grid) grid.innerHTML = `<div class="empty-state"><p>${message}</p></div>`;
   const badge = document.getElementById("catalogBadge");
-  if (badge) badge.textContent = "Catalogo non disponibile";
+  if (badge) badge.textContent = "Catalog unavailable";
 }
 
 async function init() {
@@ -1376,7 +1360,7 @@ async function init() {
     appState.catalog = await catResp.json();
   } catch {
     showFatalError(
-      "Impossibile caricare il catalogo. Controlla la connessione e ricarica la pagina."
+      "Could not load the parts catalog. Check your connection and reload the page."
     );
     return;
   }
@@ -1388,18 +1372,18 @@ async function init() {
   if (appState.catalog.generated_at) {
     const d = new Date(appState.catalog.generated_at);
     if (!Number.isNaN(d.getTime())) {
-      appState.stockDateText = d.toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+      appState.stockDateText = d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     }
   }
 
   // Populate vendor select
   const vendorSelect = document.getElementById("vendorSelect");
   vendorSelect.innerHTML =
-    `<option value="all">Tutti i ${appState.catalog.vendor_count} negozi europei</option>` +
+    `<option value="all">All ${appState.catalog.vendor_count} EU Shops</option>` +
     appState.catalog.vendors.map((v) => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("");
 
   document.getElementById("catalogBadge").textContent =
-    `${appState.catalog.items.length.toLocaleString("it-IT")} pezzi · ${appState.catalog.vendor_count} negozi EU`;
+    `${appState.catalog.items.length.toLocaleString()} parts · ${appState.catalog.vendor_count} EU shops`;
 
   // Initialize 2D keyboard preview
   preview = new KeyboardPreview(document.getElementById("keyboardCanvasWrap"), (kind) => {
@@ -1468,7 +1452,7 @@ async function init() {
   const muteBtn = document.getElementById("muteSoundBtn");
   muteBtn.addEventListener("click", () => {
     sound.muted = !sound.muted;
-    muteBtn.textContent = sound.muted ? "🔇 Audio Off" : "🔊 Audio On";
+    muteBtn.textContent = sound.muted ? "🔇 Sound Off" : "🔊 Sound On";
     muteBtn.setAttribute("aria-pressed", String(sound.muted));
   });
 
@@ -1510,13 +1494,13 @@ async function init() {
     const btn = document.getElementById("copyMessageBtn");
     // Copy the full message (not the length-limited WhatsApp version)
     const ok = await copyToClipboard(buildWhatsAppMessage("full"));
-    flashButton(btn, ok ? "✓ Testo copiato!" : "Seleziona e copia il testo sopra", "📋 Copia testo");
+    flashButton(btn, ok ? "✓ Copied Message!" : "Select the text above & copy", "📋 Copy Text");
   });
 
   document.getElementById("copyLinkBtn").addEventListener("click", async () => {
     const btn = document.getElementById("copyLinkBtn");
     const ok = await copyToClipboard(encodeShareUrl());
-    flashButton(btn, ok ? "✓ Link copiato!" : "Impossibile copiare", "🔗 Copia link");
+    flashButton(btn, ok ? "✓ Build Link Copied!" : "Could not copy", "🔗 Copy Build Link");
   });
 
   // Backdrop click + Escape close modals
@@ -1557,5 +1541,5 @@ async function init() {
 
 init().catch((err) => {
   console.error(err);
-  showFatalError("Qualcosa è andato storto durante l'avvio. Ricarica la pagina.");
+  showFatalError("Something went wrong while starting the workshop. Please reload the page.");
 });

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#fce4e8" />
-    <meta name="description" content="Il laboratorio natalizio per creare la tua tastiera meccanica personalizzata scegliendo tra veri negozi europei e Yunzii." />
-    <title>La Tua Tastiera dei Sogni</title>
+    <meta name="description" content="Christmas gift workshop: design your custom mechanical keyboard from real European shops and Yunzii." />
+    <title>Build Your Dream Keyboard</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -42,7 +42,7 @@
               <line x1="57" y1="40" x2="49" y2="41" stroke="#3E3947" stroke-width="1.4" stroke-linecap="round" />
               <line x1="57" y1="44.5" x2="49" y2="44" stroke="#3E3947" stroke-width="1.4" stroke-linecap="round" />
             </svg>
-            <h1 id="headerTitle">La Tua Tastiera dei Sogni</h1>
+            <h1 id="headerTitle">Build Your Dream Keyboard</h1>
           </div>
           <p id="headerSubtitle">
             Buon Natale, Patatina — scegli ogni dettaglio, prova il suono dei tasti e mandami la tua creazione.
@@ -148,9 +148,9 @@
           </div>
 
           <div class="header-actions">
-            <span class="catalog-pill" id="catalogBadge">Caricamento catalogo…</span>
-            <button class="btn-ghost-light" id="inspireBtn" type="button">✨ Ispirami</button>
-            <button class="btn-ghost-light" id="openGiftNoteBtn" type="button">💌 Biglietto</button>
+            <span class="catalog-pill" id="catalogBadge">Loading EU catalog…</span>
+            <button class="btn-ghost-light" id="inspireBtn" type="button">✨ Inspire Me</button>
+            <button class="btn-ghost-light" id="openGiftNoteBtn" type="button">💌 Gift Note</button>
           </div>
         </div>
       </div>
@@ -158,7 +158,7 @@
 
     <main class="app-shell">
       <!-- Live Interactive Keyboard Preview Stage -->
-      <section class="stage-card" aria-label="Anteprima tastiera interattiva">
+      <section class="stage-card" aria-label="Live keyboard preview">
         <!-- Peeking flat stylized black kitty with huge emerald green eyes -->
         <svg class="peeking-black-kitty" viewBox="0 0 110 58" width="96" height="50" aria-hidden="true">
           <!-- Pointy ears -->
@@ -190,18 +190,18 @@
 
         <div class="stage-top">
           <div class="stage-controls-left">
-            <div class="segmented" role="group" aria-label="Layout tastiera">
+            <div class="segmented" role="group" aria-label="Keyboard layout">
               <button type="button" data-layout-mode="ANSI" class="is-active" aria-pressed="true">ANSI (QWERTY)</button>
-              <button type="button" data-layout-mode="ISO-IT" aria-pressed="false">ISO-IT (Italiano)</button>
+              <button type="button" data-layout-mode="ISO-IT" aria-pressed="false">ISO-IT (Italian)</button>
             </div>
-            <div class="segmented" role="group" aria-label="Modalità anteprima">
-              <button type="button" data-stage-mode="keyboard" class="is-active" aria-pressed="true">⌨️ Tastiera 2D</button>
-              <button type="button" data-stage-mode="moodboard" aria-pressed="false">🖼️ Foto</button>
+            <div class="segmented" role="group" aria-label="Preview mode">
+              <button type="button" data-stage-mode="keyboard" class="is-active" aria-pressed="true">⌨️ 2D Preview</button>
+              <button type="button" data-stage-mode="moodboard" aria-pressed="false">🖼️ Photos</button>
             </div>
           </div>
 
           <div class="stage-controls-right">
-            <button class="btn-secondary" id="muteSoundBtn" type="button" aria-pressed="false">🔊 Audio On</button>
+            <button class="btn-secondary" id="muteSoundBtn" type="button" aria-pressed="false">🔊 Sound On</button>
           </div>
         </div>
 
@@ -217,8 +217,8 @@
             type="text"
             id="typingTestInput"
             class="typing-input"
-            placeholder="Tocca i tasti o scrivi qui per sentire il suono…"
-            aria-label="Test scrittura: scrivi qui per ascoltare il suono degli switch"
+            placeholder="Tap keys or type here to test the sound…"
+            aria-label="Typing test: type here to hear your switches"
             autocomplete="off"
             autocapitalize="off"
             autocorrect="off"
@@ -230,8 +230,8 @@
       </section>
 
       <!-- Step Navigation -->
-      <section id="catalogSection" aria-label="Scelta componenti">
-        <nav class="steps-nav" id="stepTabs" aria-label="Passaggi configuratore"></nav>
+      <section id="catalogSection" aria-label="Parts picker">
+        <nav class="steps-nav" id="stepTabs" aria-label="Builder steps"></nav>
 
         <!-- Toolbar & Contextual Filters -->
         <div class="toolbar-card">
@@ -242,16 +242,16 @@
               type="search"
               id="searchInput"
               class="search-input"
-              aria-label="Cerca componenti"
+              aria-label="Search parts"
               enterkeyhint="search"
-              placeholder="Cerca Yunzii, gattini, orsetti, sakura, matcha, barebone, traslucido…"
+              placeholder="Search Yunzii, cats, bears, sakura, matcha, barebone, translucent…"
             />
-            <select id="vendorSelect" class="vendor-select" aria-label="Filtra per negozio europeo">
-              <option value="all">Tutti i negozi europei</option>
+            <select id="vendorSelect" class="vendor-select" aria-label="Filter by European shop">
+              <option value="all">All EU Shops</option>
             </select>
             <label class="compat-check">
               <input type="checkbox" id="compatToggle" checked />
-              Solo compatibili col mio layout
+              Compatible with my layout only
             </label>
             <span class="results-count" id="resultsCount" role="status" aria-live="polite"></span>
           </div>
@@ -263,17 +263,17 @@
         <div class="catalog-grid" id="catalogGrid"></div>
 
         <div class="load-more-wrap">
-          <button class="btn-secondary" id="loadMoreBtn" type="button" hidden>Mostra altri</button>
+          <button class="btn-secondary" id="loadMoreBtn" type="button" hidden>Show more</button>
         </div>
       </section>
     </main>
 
     <!-- Sticky Bottom Build Dock -->
-    <aside class="build-dock" aria-label="Configurazione attuale">
+    <aside class="build-dock" aria-label="Current keyboard build">
       <div class="dock-inner">
         <div class="dock-slots" id="buildDockSlots"></div>
         <button class="btn-finish" id="finishBuildBtn" type="button" disabled>
-          Scegli i componenti ✨
+          Pick parts to finish ✨
         </button>
       </div>
     </aside>
@@ -332,20 +332,20 @@
         <p class="modal-lead" id="welcomeMessage"></p>
         <div class="welcome-perks">
           <div class="perk-box">
-            <strong>🇪🇺 Veri Negozi EU &amp; Yunzii</strong>
-            Ogni pezzo è reale, disponibile e spedibile direttamente in Germania.
+            <strong>🇪🇺 Real EU &amp; Yunzii Shops</strong>
+            Every part is real, in stock, and ready to ship to Germany.
           </div>
           <div class="perk-box">
-            <strong>🐾 ANSI, ISO-IT &amp; Set Carini</strong>
-            Layout compatibili in automatico, kit barebone e tanti keycap con gattini e orsetti.
+            <strong>🐾 ANSI, ISO-IT &amp; Cute Sets</strong>
+            Auto-matched layouts, barebone kits, and cute cat &amp; bear keycaps.
           </div>
           <div class="perk-box">
-            <strong>🔊 Anteprima 2D &amp; Suono</strong>
-            Tocca o scrivi sulla tastiera virtuale per provare il suono dei tuoi switch.
+            <strong>🔊 Live 2D Preview &amp; Sound</strong>
+            Tap or type on your virtual board to test how your switches feel &amp; sound.
           </div>
         </div>
         <button class="btn-primary-full" id="startBuildingBtn" type="button">
-          Inizia a creare ✨
+          Start Building ✨
         </button>
       </div>
     </div>
@@ -353,15 +353,15 @@
     <!-- Final Build & WhatsApp Share Modal -->
     <div class="modal-backdrop" id="finishModal" hidden role="dialog" aria-modal="true" aria-labelledby="finishModalTitle">
       <div class="modal-card">
-        <button class="modal-close" id="closeFinishModalBtn" type="button" aria-label="Chiudi">×</button>
-        <h2 id="finishModalTitle">La tua tastiera è pronta! 🎁</h2>
+        <button class="modal-close" id="closeFinishModalBtn" type="button" aria-label="Close">×</button>
+        <h2 id="finishModalTitle">Your Dream Keyboard is Ready! 🎁</h2>
         <p class="modal-lead">
-          Dai un'occhiata alla tua configurazione, aggiungi un bigliettino se vuoi e poi premi il pulsante per inviarla su WhatsApp!
+          Review your build below, add an optional note, then tap the WhatsApp button to send your Italian message to any contact!
         </p>
 
         <div class="summary-list" id="finishPartsList"></div>
 
-        <label class="note-label" for="personalNoteInput">Aggiungi un messaggio (opzionale)</label>
+        <label class="note-label" for="personalNoteInput">Add a little note (optional)</label>
         <textarea
           id="personalNoteInput"
           class="note-textarea"
@@ -369,7 +369,7 @@
           placeholder="es. Mi sono innamorata di questi keycap! ❤️"
         ></textarea>
 
-        <div class="wa-preview-box" id="whatsappPreviewText" tabindex="0" aria-label="Anteprima messaggio WhatsApp"></div>
+        <div class="wa-preview-box" id="whatsappPreviewText" tabindex="0" aria-label="WhatsApp message preview"></div>
         <p class="wa-length-note" id="waLengthNote" role="status" hidden></p>
 
         <div class="modal-actions">
@@ -380,19 +380,19 @@
             target="_blank"
             rel="noopener noreferrer"
           >
-            💬 Invia la mia lista su WhatsApp
+            💬 Send My Build on WhatsApp
           </a>
 
           <div class="modal-secondary-actions">
-            <button class="btn-secondary" id="copyMessageBtn" type="button">📋 Copia testo</button>
-            <button class="btn-secondary" id="copyLinkBtn" type="button">🔗 Copia link</button>
+            <button class="btn-secondary" id="copyMessageBtn" type="button">📋 Copy Text</button>
+            <button class="btn-secondary" id="copyLinkBtn" type="button">🔗 Copy Build Link</button>
           </div>
         </div>
       </div>
     </div>
 
     <noscript>
-      <p style="padding: 24px; text-align: center">Questo laboratorio richiede JavaScript attivo per funzionare.</p>
+      <p style="padding: 24px; text-align: center">This workshop needs JavaScript enabled to work.</p>
     </noscript>
     <script type="module" src="./js/app.js"></script>
   </body>
