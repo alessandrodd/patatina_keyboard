@@ -1,7 +1,7 @@
 /**
  * Rich 2D interactive mechanical keyboard preview renderer.
  * Supports:
- *  - True ISO-DE (QWERTZ, L-shaped ISO Enter, split 1.25u Left Shift + <>|, # key) vs ANSI (QWERTY)
+ *  - True ANSI (US QWERTY) default & Italian ISO-IT (QWERTY, L-shaped ISO Enter, split 1.25u Left Shift + <>|, è/ò/à/ù/ì)
  *  - Form factors: 60%, 65%, 75% (with optional rotary knob), TKL (80%), Full / 96%, Alice / Split
  *  - Case material & mount styling: aluminum, frosted/ice acrylic/PC, sandwich-mount exposed rim, wood, high/low profile
  *  - Real keycap color palettes (alpha, mod, accent, legend) + artisan/cute Esc accent badge
@@ -16,7 +16,7 @@ const ALICE_GAP = 0.5;
 
 /** Build key specs for the core 60% / 65% / 75% / TKL / Full / Alice layouts. */
 export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
-  const isISO = layoutMode === "ISO-DE";
+  const isISO = layoutMode === "ISO-IT";
   const keys = [];
   const addKey = (id, label, sub, x, y, w = 1, h = 1, role = "alpha", code = "", shape = "rect") => {
     keys.push({ id, label, sub, x, y, w, h, role, code, shape });
@@ -51,10 +51,10 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     }
   }
 
-  // Row 0: Number row
+  // Row 0: Number row (Italian ISO-IT vs US ANSI)
   const numRow = isISO
     ? [
-        ["^", "Backquote"],
+        ["\\", "Backquote"],
         ["1", "Digit1"],
         ["2", "Digit2"],
         ["3", "Digit3"],
@@ -65,8 +65,8 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
         ["8", "Digit8"],
         ["9", "Digit9"],
         ["0", "Digit0"],
-        ["ß", "Minus"],
-        ["´", "Equal"],
+        ["'", "Minus"],
+        ["ì", "Equal"],
       ]
     : [
         ["~", "Backquote"],
@@ -101,10 +101,10 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
   });
   addKey("bksp", "⌫", "", isAlice ? 13 + ALICE_GAP : 13, rowOffsetY, 2, 1, "mod", "Backspace");
 
-  // Row 1: QWERTY / QWERTZ
+  // Row 1: QWERTY (Italian ISO-IT has è +)
   addKey("tab", "TAB", "", 0, rowOffsetY + 1, 1.5, 1, "mod", "Tab");
   const r1 = isISO
-    ? ["Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "Ü", "+"]
+    ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "è", "+"]
     : ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]"];
   const r1Codes = [
     "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO", "KeyP", "BracketLeft", "BracketRight",
@@ -123,10 +123,10 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     addKey("backslash", "\\", "", bsX, rowOffsetY + 1, 1.5, 1, "alpha", "Backslash");
   }
 
-  // Row 2: Home row (ASDF...)
+  // Row 2: Home row (Italian ISO-IT has ò à ù)
   addKey("caps", "CAPS", "", 0, rowOffsetY + 2, 1.75, 1, "mod", "CapsLock");
   const r2 = isISO
-    ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ö", "Ä", "#"]
+    ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "ò", "à", "ù"]
     : ["A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'"];
   const r2Codes = [
     "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon", "Quote", "Backslash",
@@ -150,7 +150,7 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
   }
 
   const r3 = isISO
-    ? ["Y", "X", "C", "V", "B", "N", "M", ",", ".", "-"]
+    ? ["Z", "X", "C", "V", "B", "N", "M", ",", ".", "-"]
     : ["Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"];
   const r3Codes = ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash"];
   r3.forEach((lbl, i) => {
@@ -307,20 +307,20 @@ function safeColor(value, fallback) {
 }
 
 const KEY_NAMES = {
-  "⌫": "Backspace",
-  "⇧": "Shift",
+  "⌫": "Cancella",
+  "⇧": "Maiusc",
   "⌘": "Super",
-  "↵": "Enter",
-  "←": "Left arrow",
-  "→": "Right arrow",
-  "↑": "Up arrow",
-  "↓": "Down arrow",
-  "< >": "Less than / greater than",
+  "↵": "Invio",
+  "←": "Freccia sinistra",
+  "→": "Freccia destra",
+  "↑": "Freccia su",
+  "↓": "Freccia giù",
+  "< >": "Minore / maggiore",
 };
 
 function keyAriaLabel(k) {
-  if (k.id.startsWith("space")) return "Spacebar";
-  return `${KEY_NAMES[k.label] || k.label || k.id} key`;
+  if (k.id.startsWith("space")) return "Barra spaziatrice";
+  return `Tasto ${KEY_NAMES[k.label] || k.label || k.id}`;
 }
 
 function cuteGlyphSvg(themes, cx, cy, color) {
@@ -537,7 +537,7 @@ export class KeyboardPreview {
         const sideFill = shadeHex(fill, -24);
         // Alphas use the set's own legend colour (if readable on the key top); mods/accents always pick best contrast
         const legendColor = k.role === "alpha" ? legendOn(topFill, keyPal.legend) : contrastLegend(topFill);
-        const keyAria = k.id === "esc" && hasCuteKeycap ? "Escape (cute accent key)" : keyAriaLabel(k);
+        const keyAria = k.id === "esc" && hasCuteKeycap ? "Escape (tasto decorativo)" : keyAriaLabel(k);
         const keyKind =
           k.id.startsWith("space")
             ? "space"
@@ -623,7 +623,7 @@ export class KeyboardPreview {
 
     this.container.innerHTML = `
       <svg class="kb-svg" viewBox="0 0 ${svgW} ${svgH}" style="--kb-w:${Math.round(svgW)}" role="group"
-           aria-label="Interactive ${layoutMode} ${formFactor} mechanical keyboard preview. Use the arrow keys to move between keys and Enter or Space to press.">
+           aria-label="Anteprima interattiva tastiera meccanica ${layoutMode} ${formFactor}. Usa le frecce per spostarti tra i tasti e Invio o Spazio per premerli.">
         <defs>
           <filter id="kbShadow" x="-8%" y="-8%" width="118%" height="126%">
             <feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#1E1B18" flood-opacity="0.22"/>

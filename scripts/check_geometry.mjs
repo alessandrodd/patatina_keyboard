@@ -28,7 +28,7 @@ function overlapsLShape(a, b) {
 }
 
 for (const ff of FORM_FACTORS) {
-  for (const lm of ["ISO-DE", "ANSI"]) {
+  for (const lm of ["ANSI", "ISO-IT"]) {
     const g = buildLayoutGeometry(ff, lm, false);
     const keys = g.keys;
     const issues = [];

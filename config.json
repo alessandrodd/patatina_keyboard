@@ -1,12 +1,12 @@
 {
-  "appTitle": "Patatina's Dream Keyboard",
-  "subtitle": "Merry Christmas, Piccolina — pick every part, test the switches, and send me your dream build.",
+  "appTitle": "La Tua Tastiera dei Sogni",
+  "subtitle": "Buon Natale, Patatina — scegli ogni dettaglio, prova il suono dei tasti e mandami la tua creazione.",
   "recipientName": "",
   "senderLabel": "me",
-  "welcomeTitle": "Merry Christmas, Patatina! 🎄✨",
-  "welcomeMessage": "Piccolina, instead of guessing your favorite switches, colors, or cute cat & bear keycaps, I built this little workshop just for you! Mix and match any board, switches, keycaps, and extras from real European & German shops (including Yunzii!). When your masterpiece feels just right, Micetta, tap the button at the end to send it to me on WhatsApp!",
-  "defaultLayout": "ISO-DE",
+  "welcomeTitle": "Buon Natale! 🎄✨",
+  "welcomeMessage": "Invece di provare a indovinare i tuoi switch, colori o keycap preferiti, ho creato questo piccolo laboratorio tutto per te, Piccolina! Puoi abbinare qualsiasi base, switch, keycap e accessorio da veri negozi europei (inclusa Yunzii) e provarne persino il suono. Quando sei soddisfatta, premi il pulsante in fondo per mandarmi tutto su WhatsApp!",
+  "defaultLayout": "ANSI",
   "whatsappPhone": "",
-  "whatsappHeader": "🎄✨ Patatina's Custom Mechanical Keyboard Build! ✨⌨️",
-  "whatsappFooter": "Ready to build this together! Love, your Micetta 🎁🐾"
+  "whatsappHeader": "🎄✨ La mia tastiera meccanica dei sogni! ✨⌨️",
+  "whatsappFooter": "Pronta a costruirla insieme! 🎁🐾 — la tua Micetta"
 }

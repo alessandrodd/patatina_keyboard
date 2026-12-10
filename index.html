@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1d4a39" />
-    <meta name="description" content="Patatina's Christmas gift workshop: design a custom mechanical keyboard from real EU &amp; German shops." />
-    <title>Patatina's Dream Keyboard</title>
+    <meta name="theme-color" content="#fce4e8" />
+    <meta name="description" content="Il laboratorio natalizio per creare la tua tastiera meccanica personalizzata scegliendo tra veri negozi europei e Yunzii." />
+    <title>La Tua Tastiera dei Sogni</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./css/styles.css" />
@@ -19,39 +19,189 @@
     <header class="site-header">
       <div class="header-inner">
         <div class="brand-block">
-          <h1>
-            <span>🎁</span>
-            <span id="headerTitle">Patatina's Dream Keyboard</span>
-          </h1>
+          <div class="brand-title-row">
+            <!-- Flat stylized black kitty with huge emerald green eyes -->
+            <svg class="brand-kitty" viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+              <path d="M12 28 L16 10 L29 21 Z" fill="#232028" />
+              <path d="M52 28 L48 10 L35 21 Z" fill="#232028" />
+              <path d="M15.5 24 L18 14.5 L25.5 20.5 Z" fill="#F5A7B8" />
+              <path d="M48.5 24 L46 14.5 L38.5 20.5 Z" fill="#F5A7B8" />
+              <ellipse cx="32" cy="38" rx="22" ry="18" fill="#232028" />
+              <circle cx="23" cy="36.5" r="7.5" fill="#4ADE80" />
+              <circle cx="41" cy="36.5" r="7.5" fill="#4ADE80" />
+              <circle cx="23.5" cy="36.5" r="4.2" fill="#17151C" />
+              <circle cx="40.5" cy="36.5" r="4.2" fill="#17151C" />
+              <circle cx="21.2" cy="34" r="2.1" fill="#FFFFFF" />
+              <circle cx="38.2" cy="34" r="2.1" fill="#FFFFFF" />
+              <circle cx="25.5" cy="39" r="1" fill="#FFFFFF" opacity="0.8" />
+              <circle cx="42.5" cy="39" r="1" fill="#FFFFFF" opacity="0.8" />
+              <polygon points="32,45 29.5,42.3 34.5,42.3" fill="#F7A1B5" />
+              <path d="M29 46.2 Q32 48.6 35 46.2" fill="none" stroke="#F7A1B5" stroke-width="1.6" stroke-linecap="round" />
+              <line x1="7" y1="40" x2="15" y2="41" stroke="#3E3947" stroke-width="1.4" stroke-linecap="round" />
+              <line x1="7" y1="44.5" x2="15" y2="44" stroke="#3E3947" stroke-width="1.4" stroke-linecap="round" />
+              <line x1="57" y1="40" x2="49" y2="41" stroke="#3E3947" stroke-width="1.4" stroke-linecap="round" />
+              <line x1="57" y1="44.5" x2="49" y2="44" stroke="#3E3947" stroke-width="1.4" stroke-linecap="round" />
+            </svg>
+            <h1 id="headerTitle">La Tua Tastiera dei Sogni</h1>
+          </div>
           <p id="headerSubtitle">
-            Merry Christmas, Piccolina — pick every part, test the switches, and send me your dream build.
+            Buon Natale, Patatina — scegli ogni dettaglio, prova il suono dei tasti e mandami la tua creazione.
           </p>
         </div>
-        <div class="header-actions">
-          <span class="catalog-pill" id="catalogBadge">Loading EU/DE catalog…</span>
-          <button class="btn-ghost-light" id="inspireBtn" type="button">✨ Inspire Me</button>
-          <button class="btn-ghost-light" id="openGiftNoteBtn" type="button">💌 Gift Note</button>
+
+        <div class="header-right">
+          <!-- Cute flat stylized friends: Dachshund (bassotto) + Cream/Ginger Kitty + Lilac Kitty -->
+          <div class="header-mascots" aria-hidden="true">
+            <svg class="mascot-scene" viewBox="0 0 260 66" width="248" height="62">
+              <!-- Ground soft pill shadow -->
+              <ellipse cx="70" cy="59" rx="52" ry="4" fill="#E3C7C2" opacity="0.45" />
+              <ellipse cx="164" cy="59" rx="22" ry="4" fill="#E3C7C2" opacity="0.45" />
+              <ellipse cx="222" cy="59" rx="22" ry="4" fill="#E3C7C2" opacity="0.45" />
+
+              <!-- Flat stylized Dachshund (Bassotto) -->
+              <g class="mascot-dachshund">
+                <!-- Wagging tail -->
+                <path class="wag-tail" d="M26 39 Q16 32 18 22" fill="none" stroke="#7A4428" stroke-width="5.5" stroke-linecap="round" />
+                <!-- Back & front stubby paws -->
+                <rect x="33" y="45" width="9" height="13" rx="4.5" fill="#63351D" />
+                <rect x="44" y="46" width="9" height="12" rx="4.5" fill="#C9885B" />
+                <rect x="78" y="45" width="9" height="13" rx="4.5" fill="#63351D" />
+                <rect x="89" y="46" width="9" height="12" rx="4.5" fill="#C9885B" />
+                <!-- Long iconic sausage body -->
+                <rect x="24" y="31" width="76" height="20" rx="10" fill="#7A4428" />
+                <!-- Warm tan chest patch -->
+                <ellipse cx="95" cy="43" rx="8" ry="7" fill="#C9885B" />
+                <!-- Festive cozy scarf -->
+                <rect x="88" y="29" width="13" height="7" rx="3.5" fill="#D95D6F" />
+                <circle cx="98" cy="37" r="2.8" fill="#F6C85F" />
+                <!-- Head & long cute snout -->
+                <circle cx="101" cy="24" r="12" fill="#7A4428" />
+                <ellipse cx="115" cy="27" rx="10" ry="7" fill="#7A4428" />
+                <ellipse cx="115" cy="29" rx="7" ry="4.5" fill="#C9885B" />
+                <!-- Shiny dark nose -->
+                <ellipse cx="123.5" cy="25.5" rx="3.4" ry="2.7" fill="#231D20" />
+                <circle cx="122.4" cy="24.5" r="0.9" fill="#FFFFFF" opacity="0.85" />
+                <!-- Floppy long dachshund ear -->
+                <path d="M93 21 Q87 34 94 40 Q100 41 101 31 Q101 23 96 20 Z" fill="#5D311A" />
+                <!-- Cute eyebrow & big shiny eye -->
+                <ellipse cx="107" cy="18.2" rx="2.6" ry="1.3" fill="#C9885B" />
+                <circle cx="107" cy="22.5" r="3.4" fill="#231D20" />
+                <circle cx="105.9" cy="21.4" r="1.2" fill="#FFFFFF" />
+                <!-- Rosy cheek & little smile -->
+                <ellipse cx="112" cy="28" rx="2.5" ry="1.5" fill="#F5A6B4" opacity="0.7" />
+              </g>
+
+              <!-- Flat stylized Cream & Peach Calico Kitty with huge sky-blue eyes -->
+              <g class="mascot-calico" transform="translate(138, 12)">
+                <path d="M40 42 Q50 38 48 26" fill="none" stroke="#F0A57B" stroke-width="5" stroke-linecap="round" />
+                <ellipse cx="26" cy="36" rx="16" ry="12" fill="#FDE9D2" />
+                <!-- Calico back patch -->
+                <ellipse cx="34" cy="33" rx="7" ry="6" fill="#F0A57B" />
+                <!-- Head + ears -->
+                <path d="M11 22 L13 6 L24 16 Z" fill="#F0A57B" />
+                <path d="M41 22 L39 6 L28 16 Z" fill="#FDE9D2" />
+                <path d="M13.5 19 L14.8 10.5 L21 16 Z" fill="#F9B8C4" />
+                <path d="M38.5 19 L37.2 10.5 L31 16 Z" fill="#F9B8C4" />
+                <ellipse cx="26" cy="24" rx="16.5" ry="13.5" fill="#FDE9D2" />
+                <!-- Cute forehead ginger patch -->
+                <path d="M12 19 Q17 11 25 11 Q23 19 15 22 Z" fill="#F0A57B" />
+                <!-- Huge sky-blue eyes -->
+                <circle cx="19.5" cy="23.5" r="5.3" fill="#60A5FA" />
+                <circle cx="32.5" cy="23.5" r="5.3" fill="#60A5FA" />
+                <circle cx="19.8" cy="23.5" r="2.9" fill="#1E1B24" />
+                <circle cx="32.2" cy="23.5" r="2.9" fill="#1E1B24" />
+                <circle cx="18.2" cy="21.8" r="1.5" fill="#FFFFFF" />
+                <circle cx="30.8" cy="21.8" r="1.5" fill="#FFFFFF" />
+                <!-- Cheeks & pink nose -->
+                <ellipse cx="13.5" cy="28" rx="2.6" ry="1.5" fill="#F7A8B8" opacity="0.7" />
+                <ellipse cx="38.5" cy="28" rx="2.6" ry="1.5" fill="#F7A8B8" opacity="0.7" />
+                <polygon points="26,29.3 24.2,27.3 27.8,27.3" fill="#EC8B9E" />
+                <!-- Tiny front paws -->
+                <ellipse cx="20" cy="46" rx="4.5" ry="3" fill="#FFFFFF" />
+                <ellipse cx="32" cy="46" rx="4.5" ry="3" fill="#FFFFFF" />
+              </g>
+
+              <!-- Flat stylized Tuxedo-Lilac Kitty with huge golden-amber eyes -->
+              <g class="mascot-tuxedo" transform="translate(196, 13)">
+                <path d="M38 41 Q48 36 46 25" fill="none" stroke="#4D465E" stroke-width="5" stroke-linecap="round" />
+                <ellipse cx="26" cy="36" rx="15.5" ry="11.5" fill="#4D465E" />
+                <ellipse cx="26" cy="40" rx="8.5" ry="7" fill="#FFFFFF" />
+                <!-- Head + ears -->
+                <path d="M11 21 L13 5 L24 15 Z" fill="#4D465E" />
+                <path d="M41 21 L39 5 L28 15 Z" fill="#4D465E" />
+                <path d="M13.5 18 L14.8 9.5 L21 15 Z" fill="#F5B2C2" />
+                <path d="M38.5 18 L37.2 9.5 L31 15 Z" fill="#F5B2C2" />
+                <ellipse cx="26" cy="23.5" rx="16" ry="13" fill="#4D465E" />
+                <ellipse cx="26" cy="29.5" rx="9" ry="5.5" fill="#FFFFFF" />
+                <!-- Huge warm amber eyes -->
+                <circle cx="19.5" cy="22.5" r="5.3" fill="#FBBF24" />
+                <circle cx="32.5" cy="22.5" r="5.3" fill="#FBBF24" />
+                <circle cx="19.8" cy="22.5" r="2.9" fill="#1C1922" />
+                <circle cx="32.2" cy="22.5" r="2.9" fill="#1C1922" />
+                <circle cx="18.2" cy="20.8" r="1.5" fill="#FFFFFF" />
+                <circle cx="30.8" cy="20.8" r="1.5" fill="#FFFFFF" />
+                <polygon points="26,28.8 24.2,26.8 27.8,26.8" fill="#F39BB0" />
+                <ellipse cx="20" cy="45.5" rx="4.2" ry="2.8" fill="#FFFFFF" />
+                <ellipse cx="32" cy="45.5" rx="4.2" ry="2.8" fill="#FFFFFF" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="header-actions">
+            <span class="catalog-pill" id="catalogBadge">Caricamento catalogo…</span>
+            <button class="btn-ghost-light" id="inspireBtn" type="button">✨ Ispirami</button>
+            <button class="btn-ghost-light" id="openGiftNoteBtn" type="button">💌 Biglietto</button>
+          </div>
         </div>
       </div>
     </header>
 
     <main class="app-shell">
       <!-- Live Interactive Keyboard Preview Stage -->
-      <section class="stage-card" aria-label="Live keyboard preview">
+      <section class="stage-card" aria-label="Anteprima tastiera interattiva">
+        <!-- Peeking flat stylized black kitty with huge emerald green eyes -->
+        <svg class="peeking-black-kitty" viewBox="0 0 110 58" width="96" height="50" aria-hidden="true">
+          <!-- Pointy ears -->
+          <path d="M22 36 L26 8 L44 24 Z" fill="#211E26" />
+          <path d="M88 36 L84 8 L66 24 Z" fill="#211E26" />
+          <path d="M27 30 L29.5 14 L40 23.5 Z" fill="#F5A7B8" />
+          <path d="M83 30 L80.5 14 L70 23.5 Z" fill="#F5A7B8" />
+          <!-- Rounded peeking head -->
+          <path d="M18 52 C18 27 33 18 55 18 C77 18 92 27 92 52 Z" fill="#211E26" />
+          <!-- HUGE glowing emerald green eyes -->
+          <circle cx="40" cy="39" r="10.8" fill="#4ADE80" />
+          <circle cx="70" cy="39" r="10.8" fill="#4ADE80" />
+          <circle cx="41" cy="39" r="6" fill="#151319" />
+          <circle cx="69" cy="39" r="6" fill="#151319" />
+          <circle cx="37.2" cy="35.3" r="3" fill="#FFFFFF" />
+          <circle cx="65.8" cy="35.3" r="3" fill="#FFFFFF" />
+          <circle cx="43.5" cy="42.5" r="1.4" fill="#FFFFFF" opacity="0.85" />
+          <circle cx="72.5" cy="42.5" r="1.4" fill="#FFFFFF" opacity="0.85" />
+          <!-- Tiny pink nose -->
+          <polygon points="55,50 51.5,46.5 58.5,46.5" fill="#F7A1B5" />
+          <!-- Little paws gripping the card rim -->
+          <ellipse cx="26" cy="52" rx="10" ry="6" fill="#211E26" />
+          <ellipse cx="84" cy="52" rx="10" ry="6" fill="#211E26" />
+          <line x1="23" y1="50" x2="23" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
+          <line x1="28" y1="50" x2="28" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
+          <line x1="82" y1="50" x2="82" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
+          <line x1="87" y1="50" x2="87" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
+        </svg>
+
         <div class="stage-top">
           <div class="stage-controls-left">
-            <div class="segmented" role="group" aria-label="Keyboard layout">
-              <button type="button" data-layout-mode="ISO-DE" class="is-active" aria-pressed="true">ISO-DE (QWERTZ)</button>
-              <button type="button" data-layout-mode="ANSI" aria-pressed="false">ANSI (QWERTY)</button>
+            <div class="segmented" role="group" aria-label="Layout tastiera">
+              <button type="button" data-layout-mode="ANSI" class="is-active" aria-pressed="true">ANSI (QWERTY)</button>
+              <button type="button" data-layout-mode="ISO-IT" aria-pressed="false">ISO-IT (Italiano)</button>
             </div>
-            <div class="segmented" role="group" aria-label="Preview mode">
-              <button type="button" data-stage-mode="keyboard" class="is-active" aria-pressed="true">⌨️ 2D Preview</button>
-              <button type="button" data-stage-mode="moodboard" aria-pressed="false">🖼️ Photos</button>
+            <div class="segmented" role="group" aria-label="Modalità anteprima">
+              <button type="button" data-stage-mode="keyboard" class="is-active" aria-pressed="true">⌨️ Tastiera 2D</button>
+              <button type="button" data-stage-mode="moodboard" aria-pressed="false">🖼️ Foto</button>
             </div>
           </div>
 
           <div class="stage-controls-right">
-            <button class="btn-secondary" id="muteSoundBtn" type="button" aria-pressed="false">🔊 Sound On</button>
+            <button class="btn-secondary" id="muteSoundBtn" type="button" aria-pressed="false">🔊 Audio On</button>
           </div>
         </div>
 
@@ -67,8 +217,8 @@
             type="text"
             id="typingTestInput"
             class="typing-input"
-            placeholder="Tap keys or type here, Micetta…"
-            aria-label="Typing test: type here to hear your switches"
+            placeholder="Tocca i tasti o scrivi qui per sentire il suono…"
+            aria-label="Test scrittura: scrivi qui per ascoltare il suono degli switch"
             autocomplete="off"
             autocapitalize="off"
             autocorrect="off"
@@ -80,8 +230,8 @@
       </section>
 
       <!-- Step Navigation -->
-      <section id="catalogSection" aria-label="Parts picker">
-        <nav class="steps-nav" id="stepTabs" aria-label="Builder steps"></nav>
+      <section id="catalogSection" aria-label="Scelta componenti">
+        <nav class="steps-nav" id="stepTabs" aria-label="Passaggi configuratore"></nav>
 
         <!-- Toolbar & Contextual Filters -->
         <div class="toolbar-card">
@@ -92,16 +242,16 @@
               type="search"
               id="searchInput"
               class="search-input"
-              aria-label="Search parts"
+              aria-label="Cerca componenti"
               enterkeyhint="search"
-              placeholder="Search Yunzii, boards, switches, cat/bear keycaps, sandwich cases, sakura…"
+              placeholder="Cerca Yunzii, gattini, orsetti, sakura, matcha, barebone, traslucido…"
             />
-            <select id="vendorSelect" class="vendor-select" aria-label="Filter by European shop">
-              <option value="all">All EU/DE Shops</option>
+            <select id="vendorSelect" class="vendor-select" aria-label="Filtra per negozio europeo">
+              <option value="all">Tutti i negozi europei</option>
             </select>
             <label class="compat-check">
               <input type="checkbox" id="compatToggle" checked />
-              Compatible with my layout only
+              Solo compatibili col mio layout
             </label>
             <span class="results-count" id="resultsCount" role="status" aria-live="polite"></span>
           </div>
@@ -113,17 +263,17 @@
         <div class="catalog-grid" id="catalogGrid"></div>
 
         <div class="load-more-wrap">
-          <button class="btn-secondary" id="loadMoreBtn" type="button" hidden>Show more</button>
+          <button class="btn-secondary" id="loadMoreBtn" type="button" hidden>Mostra altri</button>
         </div>
       </section>
     </main>
 
     <!-- Sticky Bottom Build Dock -->
-    <aside class="build-dock" aria-label="Current keyboard build">
+    <aside class="build-dock" aria-label="Configurazione attuale">
       <div class="dock-inner">
         <div class="dock-slots" id="buildDockSlots"></div>
         <button class="btn-finish" id="finishBuildBtn" type="button" disabled>
-          Pick parts to finish
+          Scegli i componenti ✨
         </button>
       </div>
     </aside>
@@ -131,24 +281,71 @@
     <!-- Welcome Christmas Gift Modal -->
     <div class="modal-backdrop" id="welcomeModal" hidden role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
       <div class="modal-card">
-        <h2 id="welcomeTitle">Merry Christmas, Patatina! 🎄✨</h2>
+        <div class="modal-mascot-banner" aria-hidden="true">
+          <!-- Cute flat black kitty with huge green eyes + Dachshund welcoming her -->
+          <svg viewBox="0 0 220 74" width="210" height="70">
+            <!-- Black Kitty with huge green eyes -->
+            <g transform="translate(8, 6)">
+              <path d="M50 52 Q62 46 59 32" fill="none" stroke="#221F28" stroke-width="5.5" stroke-linecap="round" />
+              <ellipse cx="32" cy="46" rx="18" ry="13" fill="#221F28" />
+              <path d="M14 28 L17 8 L30 20 Z" fill="#221F28" />
+              <path d="M50 28 L47 8 L34 20 Z" fill="#221F28" />
+              <path d="M17.5 24 L19 13 L26.5 19.5 Z" fill="#F5A7B8" />
+              <path d="M46.5 24 L45 13 L37.5 19.5 Z" fill="#F5A7B8" />
+              <ellipse cx="32" cy="30" rx="19" ry="15.5" fill="#221F28" />
+              <circle cx="24" cy="29.5" r="6.8" fill="#4ADE80" />
+              <circle cx="40" cy="29.5" r="6.8" fill="#4ADE80" />
+              <circle cx="24.5" cy="29.5" r="3.8" fill="#141218" />
+              <circle cx="39.5" cy="29.5" r="3.8" fill="#141218" />
+              <circle cx="22.4" cy="27.2" r="1.9" fill="#FFFFFF" />
+              <circle cx="37.4" cy="27.2" r="1.9" fill="#FFFFFF" />
+              <polygon points="32,37 29.8,34.6 34.2,34.6" fill="#F7A1B5" />
+              <path d="M29.2 38 Q32 40.2 34.8 38" fill="none" stroke="#F7A1B5" stroke-width="1.5" stroke-linecap="round" />
+            </g>
+            <!-- Cute little heart floating between them -->
+            <path d="M90 28 C90 24.5 94.5 23 96.5 26 C98.5 23 103 24.5 103 28 C103 33 96.5 37 96.5 37 C96.5 37 90 33 90 28 Z" fill="#E86A7D" />
+            <!-- Dachshund (Bassotto) -->
+            <g transform="translate(102, 8)">
+              <path d="M16 40 Q7 33 9 23" fill="none" stroke="#7A4428" stroke-width="5.5" stroke-linecap="round" />
+              <rect x="23" y="46" width="9" height="13" rx="4.5" fill="#63351D" />
+              <rect x="34" y="47" width="9" height="12" rx="4.5" fill="#C9885B" />
+              <rect x="66" y="46" width="9" height="13" rx="4.5" fill="#63351D" />
+              <rect x="77" y="47" width="9" height="12" rx="4.5" fill="#C9885B" />
+              <rect x="14" y="32" width="74" height="20" rx="10" fill="#7A4428" />
+              <ellipse cx="83" cy="44" rx="8" ry="7" fill="#C9885B" />
+              <rect x="76" y="30" width="13" height="7" rx="3.5" fill="#3B8265" />
+              <circle cx="86" cy="38" r="2.8" fill="#F6C85F" />
+              <circle cx="89" cy="25" r="12" fill="#7A4428" />
+              <ellipse cx="102.5" cy="28" rx="9.5" ry="6.8" fill="#7A4428" />
+              <ellipse cx="102.5" cy="30" rx="6.8" ry="4.3" fill="#C9885B" />
+              <ellipse cx="110.5" cy="26.5" rx="3.3" ry="2.6" fill="#231D20" />
+              <path d="M81 22 Q75 35 82 41 Q88 42 89 32 Q89 24 84 21 Z" fill="#5D311A" />
+              <ellipse cx="95" cy="19.2" rx="2.5" ry="1.2" fill="#C9885B" />
+              <circle cx="95" cy="23.5" r="3.4" fill="#231D20" />
+              <circle cx="94" cy="22.4" r="1.2" fill="#FFFFFF" />
+              <ellipse cx="100" cy="29" rx="2.4" ry="1.4" fill="#F5A6B4" opacity="0.7" />
+            </g>
+          </svg>
+        </div>
+
+        <h2 id="welcomeTitle">Buon Natale! 🎄✨</h2>
         <p class="modal-lead" id="welcomeMessage"></p>
         <div class="welcome-perks">
           <div class="perk-box">
-            <strong>🇩🇪 Real EU, DE & Yunzii Shops</strong>
-            Every part is real, in stock, and ready to ship to Germany.
+            <strong>🇪🇺 Veri Negozi EU &amp; Yunzii</strong>
+            Ogni pezzo è reale, disponibile e spedibile direttamente in Germania.
           </div>
           <div class="perk-box">
-            <strong>🐾 ISO-DE, ANSI & Cute Sets</strong>
-            Auto-matched layouts, barebone & transparent kits, plus Yunzii cat & bear keycaps.
+            <strong>🐾 ANSI, ISO-IT &amp; Set Carini</strong>
+            Layout compatibili in automatico, kit barebone e tanti keycap con gattini e orsetti.
           </div>
           <div class="perk-box">
-            <strong>🔊 Live Sound & Preview</strong>
-            Click or type on your virtual board, Micetta, to test how your switches feel & sound.
+            <strong>🔊 Anteprima 2D &amp; Suono</strong>
+            Tocca o scrivi sulla tastiera virtuale per provare il suono dei tuoi switch.
           </div>
         </div>
         <button class="btn-primary-full" id="startBuildingBtn" type="button">
-          Start Building, Patatina ✨
+          Inizia a creare ✨
         </button>
       </div>
     </div>
@@ -156,23 +353,23 @@
     <!-- Final Build & WhatsApp Share Modal -->
     <div class="modal-backdrop" id="finishModal" hidden role="dialog" aria-modal="true" aria-labelledby="finishModalTitle">
       <div class="modal-card">
-        <button class="modal-close" id="closeFinishModalBtn" type="button" aria-label="Close">×</button>
-        <h2 id="finishModalTitle">Your Dream Keyboard is Ready, Piccolina! 🎁</h2>
+        <button class="modal-close" id="closeFinishModalBtn" type="button" aria-label="Chiudi">×</button>
+        <h2 id="finishModalTitle">La tua tastiera è pronta! 🎁</h2>
         <p class="modal-lead">
-          Take a look at your custom build, Patatina — add a little note if you'd like, then tap WhatsApp to send it to any contact!
+          Dai un'occhiata alla tua configurazione, aggiungi un bigliettino se vuoi e poi premi il pulsante per inviarla su WhatsApp!
         </p>
 
         <div class="summary-list" id="finishPartsList"></div>
 
-        <label class="note-label" for="personalNoteInput">Add a little note (optional)</label>
+        <label class="note-label" for="personalNoteInput">Aggiungi un messaggio (opzionale)</label>
         <textarea
           id="personalNoteInput"
           class="note-textarea"
           maxlength="300"
-          placeholder="e.g. Can't wait to build this together! ❤️ — your Bambolina"
+          placeholder="es. Mi sono innamorata di questi keycap! ❤️"
         ></textarea>
 
-        <div class="wa-preview-box" id="whatsappPreviewText" tabindex="0" aria-label="Message preview"></div>
+        <div class="wa-preview-box" id="whatsappPreviewText" tabindex="0" aria-label="Anteprima messaggio WhatsApp"></div>
         <p class="wa-length-note" id="waLengthNote" role="status" hidden></p>
 
         <div class="modal-actions">
@@ -183,19 +380,19 @@
             target="_blank"
             rel="noopener noreferrer"
           >
-            💬 Send My Build on WhatsApp
+            💬 Invia la mia lista su WhatsApp
           </a>
 
           <div class="modal-secondary-actions">
-            <button class="btn-secondary" id="copyMessageBtn" type="button">📋 Copy Text</button>
-            <button class="btn-secondary" id="copyLinkBtn" type="button">🔗 Copy Build Link</button>
+            <button class="btn-secondary" id="copyMessageBtn" type="button">📋 Copia testo</button>
+            <button class="btn-secondary" id="copyLinkBtn" type="button">🔗 Copia link</button>
           </div>
         </div>
       </div>
     </div>
 
     <noscript>
-      <p style="padding: 24px; text-align: center">This little workshop needs JavaScript. Please enable it, Patatina 💚</p>
+      <p style="padding: 24px; text-align: center">Questo laboratorio richiede JavaScript attivo per funzionare.</p>
     </noscript>
     <script type="module" src="./js/app.js"></script>
   </body>

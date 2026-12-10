@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "scraper"))
 from enrich_catalog import (  # noqa: E402  (shared rules: the verifier uses the exact filters the enricher applies)
     CURRENCY_RE,
     FOREIGN_LAYOUT_RE,
-    DE_LAYOUT_RE,
+    IT_LAYOUT_RE,
     KEYCAP_ADDON_STRONG_RE,
     NON_KEYBOARD_RE,
     contrast_ratio,
@@ -86,16 +86,19 @@ def main() -> None:
         assert contrast_ratio(pal["alpha"], pal["legend"]) >= 4.5, f"Illegible legend colour on {it['id']}"
         if cat in ("board", "keycap"):
             assert it["layouts"], f"{it['id']} has no supported layout"
-            assert set(it["layouts"]) <= {"ISO-DE", "ANSI"}, f"{it['id']} bad layouts {it['layouts']}"
+            assert set(it["layouts"]) <= {"ANSI", "ISO-IT"}, f"{it['id']} bad layouts {it['layouts']}"
+            is_bare = bool(it.get("barebone_option"))
             for v in it["variants"]:
                 lab = v["label"]
-                assert not (FOREIGN_LAYOUT_RE.search(lab) and not DE_LAYOUT_RE.search(lab)), (
-                    f"Non-German layout variant leaked: {it['title']} / {lab}"
-                )
+                if FOREIGN_LAYOUT_RE.search(lab) and not IT_LAYOUT_RE.search(lab):
+                    # Barebone ISO boards have no printed legends so any ISO barebone works for ISO-IT
+                    assert is_bare and re.search(r"\biso\b", lab, re.I), (
+                        f"Non-Italian layout variant leaked: {it['title']} / {lab}"
+                    )
                 if cat == "keycap":
                     assert not KEYCAP_ADDON_STRONG_RE.search(lab), f"Add-on keycap variant leaked: {it['title']} / {lab}"
                 for lay in v.get("layouts", []):
-                    assert lay in ("ISO-DE", "ANSI"), f"bad variant layout {lay} on {it['id']}"
+                    assert lay in ("ANSI", "ISO-IT"), f"bad variant layout {lay} on {it['id']}"
         if cat == "switch":
             assert it.get("actuation_g") is None or 20 <= it["actuation_g"] <= 120
 
@@ -103,8 +106,10 @@ def main() -> None:
     for cat in ("board", "switch", "keycap", "artisan", "deskmat", "cable", "wrist_rest", "stabilizer"):
         assert cats[cat] >= 10, f"Category '{cat}' has too few items: {cats[cat]}"
 
-    iso_boards = [x for x in items if x["category"] == "board" and "ISO-DE" in x["layouts"]]
-    iso_keycaps = [x for x in items if x["category"] == "keycap" and "ISO-DE" in x["layouts"]]
+    ansi_boards = [x for x in items if x["category"] == "board" and "ANSI" in x["layouts"]]
+    ansi_keycaps = [x for x in items if x["category"] == "keycap" and "ANSI" in x["layouts"]]
+    iso_boards = [x for x in items if x["category"] == "board" and "ISO-IT" in x["layouts"]]
+    iso_keycaps = [x for x in items if x["category"] == "keycap" and "ISO-IT" in x["layouts"]]
     barebones = [x for x in items if x["category"] == "board" and x.get("barebone_option")]
     sandwich_or_ice = [
         x for x in items if x["category"] == "board" and (x.get("mount_style") == "sandwich" or x.get("translucent"))
@@ -116,8 +121,10 @@ def main() -> None:
     yunzii_boards = [x for x in yunzii_items if x["category"] == "board"]
     sw_types = Counter(x.get("switch_type") for x in items if x["category"] == "switch")
 
-    assert len(iso_boards) >= 50, f"Too few ISO-DE boards: {len(iso_boards)}"
-    assert len(iso_keycaps) >= 50, f"Too few ISO-DE keycaps: {len(iso_keycaps)}"
+    assert len(ansi_boards) >= 80, f"Too few ANSI boards: {len(ansi_boards)}"
+    assert len(ansi_keycaps) >= 120, f"Too few ANSI keycaps: {len(ansi_keycaps)}"
+    assert len(iso_boards) >= 20, f"Too few ISO-IT boards: {len(iso_boards)}"
+    assert len(iso_keycaps) >= 15, f"Too few ISO-IT keycaps: {len(iso_keycaps)}"
     assert len(barebones) >= 20, f"Too few barebone kits: {len(barebones)}"
     assert len(sandwich_or_ice) >= 15, f"Too few sandwich/translucent boards: {len(sandwich_or_ice)}"
     assert len(cute_cat_bear) >= 40, f"Too few cute/cat/bear items: {len(cute_cat_bear)}"
@@ -145,10 +152,12 @@ def main() -> None:
     assert "appTitle" in cfg and "whatsappHeader" in cfg
 
     print("ALL VERIFICATION CHECKS PASSED!")
-    print(f"  Total items:        {len(items)} across {catalog['vendor_count']} EU/DE shops")
+    print(f"  Total items:        {len(items)} across {catalog['vendor_count']} EU/DE/IT shops")
     print(f"  Categories:         {dict(cats)}")
-    print(f"  ISO-DE boards:      {len(iso_boards)}")
-    print(f"  ISO-DE keycaps:     {len(iso_keycaps)}")
+    print(f"  ANSI boards:        {len(ansi_boards)}")
+    print(f"  ANSI keycaps:       {len(ansi_keycaps)}")
+    print(f"  ISO-IT boards:      {len(iso_boards)}")
+    print(f"  ISO-IT keycaps:     {len(iso_keycaps)}")
     print(f"  Barebone kits:      {len(barebones)}")
     print(f"  Sandwich / Ice:     {len(sandwich_or_ice)}")
     print(f"  Cute / Cat / Bear:  {len(cute_cat_bear)}")

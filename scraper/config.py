@@ -154,6 +154,15 @@ VENDORS = [
         "max_pages": 12,
     },
     {
+        "id": "keychron_it",
+        "name": "Keychron Italia",
+        "country": "IT",
+        "domain": "keychron.it",
+        "platform": "shopify",
+        "currency": "EUR",
+        "max_pages": 12,
+    },
+    {
         "id": "coffeekeys",
         "name": "Coffeekeys",
         "country": "IT",
