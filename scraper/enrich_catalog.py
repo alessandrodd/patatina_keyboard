@@ -317,6 +317,9 @@ def detect_layouts(title: str, blob: str, category: str) -> list[str]:
     iso_only_title = bool(re.search(r"\b(iso-de|iso de|qwertz|iso\b)\b", tlow)) and "ansi" not in tlow
     ansi_only_title = bool(re.search(r"\bansi\b", tlow)) and "iso" not in tlow
 
+    if re.search(r"\b(azerty|iso-fr|iso-uk|iso-es|iso-it|iso-nordic|iso nordic)\b", tlow) and not re.search(r"\b(iso-de|de&fr|german|qwertz)\b", tlow):
+        return ["ANSI"] if has_ansi else []
+
     if iso_only_title:
         return ["ISO-DE"]
     if ansi_only_title:
@@ -613,20 +616,39 @@ def classify_product(item: dict[str, Any]) -> str | None:
     return None
 
 
-def pick_best_variants(item: dict[str, Any], max_price_eur: float) -> list[dict[str, Any]]:
+BOARD_SUBPART_VARIANT_RE = re.compile(
+    r"\b(pcb|plate|battery cover|accent pack|black accent|badge|weight|foam only|protector|"
+    r"feet|gasket strip|carry case|daughterboard|wrist rest|stabilizer|screw|vorbestellung|pre-?order)\b",
+    re.I,
+)
+
+KEYCAP_ADDON_VARIANT_RE = re.compile(
+    r"\b(novelties|novelty|spacebar|spacebars|numpad|accent|deskmat|artisan|cable|40s|"
+    r"macro|ortho|extension|bars\b|child kit|rama|hibi|thok|metal|salvun|norde|nor-?de|"
+    r"international|iso kit|spare|addon|add-on|relegendable|latin|hiragana kit)\b",
+    re.I,
+)
+
+
+def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> list[dict[str, Any]]:
     """Return available variants within EUR budget cap (WITHOUT exposing prices)."""
     fx = CURRENCY_TO_EUR.get((item.get("currency") or "EUR").upper(), 1.0)
+    min_price_eur = 32.0 if cat == "board" else 14.0 if cat == "keycap" else 1.0
     valid = []
     seen_titles = set()
     for v in item.get("variants") or []:
         if not v.get("available"):
             continue
         price_eur = float(v.get("price") or 0) * fx
-        if price_eur <= 0 or price_eur > max_price_eur:
+        if price_eur < min_price_eur or price_eur > max_price_eur:
             continue
         vtitle = (v.get("title") or "Default").strip()
         if vtitle.lower() == "default title":
             vtitle = "Standard"
+        if cat == "board" and BOARD_SUBPART_VARIANT_RE.search(vtitle) and not re.search(r"\b(case\b|kit\b|barebone|assembled|keyboard)\b", vtitle, re.I):
+            continue
+        if cat == "keycap" and KEYCAP_ADDON_VARIANT_RE.search(vtitle) and not re.search(r"\b(base|full|set|kit\s*\+|all-in-one)\b", vtitle, re.I):
+            continue
         if vtitle.lower() in seen_titles:
             continue
         seen_titles.add(vtitle.lower())
@@ -695,7 +717,7 @@ def main() -> None:
                 continue
 
             cap = BUDGET_CAPS_EUR[cat]
-            valid_variants = pick_best_variants(item, cap)
+            valid_variants = pick_best_variants(item, cat, cap)
             if not valid_variants:
                 stats_rejected[f"oos_or_over_budget:{cat}"] += 1
                 continue

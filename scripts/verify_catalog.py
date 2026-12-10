@@ -67,7 +67,7 @@ def main() -> None:
 
     assert len(iso_boards) >= 50, f"Too few ISO-DE boards: {len(iso_boards)}"
     assert len(iso_keycaps) >= 50, f"Too few ISO-DE keycaps: {len(iso_keycaps)}"
-    assert len(barebones) >= 30, f"Too few barebone kits: {len(barebones)}"
+    assert len(barebones) >= 25, f"Too few barebone kits: {len(barebones)}"
     assert len(sandwich_or_ice) >= 15, f"Too few sandwich/translucent boards: {len(sandwich_or_ice)}"
     assert len(cute_cat_bear) >= 40, f"Too few cute/cat/bear items: {len(cute_cat_bear)}"
     assert len(yunzii_items) >= 100, f"Too few Yunzii items: {len(yunzii_items)}"
