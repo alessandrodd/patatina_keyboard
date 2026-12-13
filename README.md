@@ -1,15 +1,14 @@
 # Build Your Dream Keyboard — Christmas Gift Workshop 🎄⌨️
 
-A static GitHub Pages web app where she can design her own custom mechanical keyboard from real, in-stock European & German keyboard shops — complete with a live interactive 2D keyboard preview (ISO-DE & ANSI), Web Audio switch sound preview, real product color palettes, hidden prices (with a configurable budget cap), and a one-click pre-filled WhatsApp export.
+A static GitHub Pages workshop for putting together a mechanical keyboard gift. Controls are in English. The personal greeting and WhatsApp message are in Italian.
 
 ## Features
 
-- **Real EU & Germany Catalog (1,000+ in-stock parts across 14 active shops):** KEYGEM (DE), MonacoKeys (DE), Keychron Germany (DE), CandyKeys (DE), Oblotzky Industries (DE), Nyfter (DE), Keyoo Keyboards (DE), Akko EU, MonsGeek EU, Eloquent Clicks (ES), Coffeekeys (IT), Delta Key Co (FR), splitkb.com (NL), and 42.keebs (CZ).
-- **Zero Prices Shown (Gift Mode):** Budget caps are applied during catalog enrichment (`scraper/config.py`), and all prices are completely stripped from `data/catalog.json`. Direct shop links are included in the WhatsApp message she sends you so ordering is effortless.
-- **True ISO-DE & ANSI Support:** Live 2D preview renders the authentic L-shaped ISO Enter key, split Left Shift + `<>|`, and German QWERTZ legends (`Ä Ö Ü ß`) vs ANSI horizontal Enter and QWERTY legends, and auto-filters compatible boards and keycaps.
-- **Full Customizer:** Barebone & DIY kits, sandwich-mount & frosted translucent/acrylic cases, high-profile aluminum boards, switches (Linear / Tactile / Silent / Clicky), keycap sets (including cute cat, bear, pastel, botanical, and cozy themes), single artisan Esc keycaps, plus deskmats, coiled cables, wrist rests, and stabilizers.
-- **Interactive Typing & Switch Sound Engine:** Click keys on the preview or type in the test bar to hear synthesized creamy, thocky, clacky, tactile, silent, or clicky switch acoustics.
-- **Pre-Filled WhatsApp Export:** Tapping **"I'm Done"** opens a summary modal with a **"Send My Build on WhatsApp"** button (`https://wa.me/?text=...`) that lets her choose any contact and send her complete build with variants and shop links.
+- The catalog includes EU, German and Italian shops and YUNZII. Availability comes from a saved snapshot. Check the shop for current stock, quantities and shipping.
+- ANSI US QWERTY is the default. ISO-IT uses Italian legends, AltGr, a short left Shift and an L-shaped Enter. A generic ISO keycap set may fit physically without providing Italian legends.
+- Choose a board, switches, keycaps and optional extras. The preview approximates six board sizes, colours and switch sounds. Check the exact switch family, hot-swap support and key sizes before ordering.
+- Category caps in `scraper/config.py` filter individual items. The workshop does not calculate or enforce a combined total. The public catalog omits prices.
+- **I'm Done** prepares an Italian message for any WhatsApp contact with shop links and selected options. **Copy Text** keeps the full message for long builds. **Copy Build Link** shares the parts and layout without the personal note.
 
 ## Local Preview
 
@@ -29,14 +28,16 @@ Edit [`config.json`](config.json):
 
 ## Refresh EU/DE Catalog or Adjust Budget Caps
 
-1. Adjust `BUDGET_CAPS_EUR` in `scraper/config.py`.
+For an offline refresh with an existing local cache, run `python3 scraper/enrich_catalog.py` followed by `python3 scripts/verify_catalog.py`.
+
+1. Adjust `BUDGET_CAPS_EUR` in `scraper/config.py` if needed.
 2. Re-run the scraper & enricher:
 
 ```bash
 python3 scraper/scrape_eu_stores.py
 python3 scraper/enrich_catalog.py --extract-colors
 python3 scripts/verify_catalog.py          # prices, layouts, add-on/foreign variants, legend contrast
-node scripts/check_geometry.mjs            # key overlaps / row alignment for all 6 form factors x ISO-DE & ANSI
+node scripts/check_geometry.mjs            # key overlaps / row alignment for all 6 form factors x ISO-IT & ANSI
 ```
 
 ## Deploy to GitHub Pages

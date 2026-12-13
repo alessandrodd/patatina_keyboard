@@ -1,75 +1,74 @@
-// Geometry regression check for the 2D keyboard preview.
-// Run: node scripts/check_geometry.mjs
-// Verifies, for every form factor x layout: no overlapping keys, no duplicate ids,
-// tidy right edges and a ragged-edge report so misaligned rows are obvious.
-import { buildLayoutGeometry } from "../js/keyboard-preview.js";
+// Run with Node from the repo root. No DOM or package installation needed.
+import assert from "node:assert/strict";
+import { buildLayoutGeometry, neighborIndex } from "../js/keyboard-preview.js";
 
 const FORM_FACTORS = ["60%", "65%", "75%", "TKL (80%)", "Full / 96%", "Alice / Split"];
-let failures = 0;
+const EPSILON = 0.001;
 
-// The ISO Enter is L-shaped: 1.5u on top, only 1.25u (right aligned) on the bottom row.
-// Its bounding box overlaps the neighbouring "#" key although the real shape does not.
+// Check both rows of ISO Enter, including the notch next to ù.
 function rects(k) {
   if (k.shape !== "iso-enter") return [k];
   return [
-    { x: k.x, y: k.y, w: 1.5, h: 1 },
-    { x: k.x + 0.25, y: k.y + 1, w: 1.25, h: 1 },
+    { ...k, h: 1 },
+    { ...k, x: k.x + 0.25, y: k.y + 1, w: k.w - 0.25, h: 1 },
   ];
 }
-function overlapsLShape(a, b) {
-  for (const ra of rects(a)) {
-    for (const rb of rects(b)) {
-      const ox = Math.min(ra.x + ra.w, rb.x + rb.w) - Math.max(ra.x, rb.x);
-      const oy = Math.min(ra.y + ra.h, rb.y + rb.h) - Math.max(ra.y, rb.y);
-      if (ox > 0.001 && oy > 0.001) return false;
+
+function checkLayout(ff, iso, knob) {
+  const layout = iso ? "ISO-IT" : "ANSI";
+  const { keys, cols, rows } = buildLayoutGeometry(ff, layout, knob);
+  const byId = new Map(keys.map((k) => [k.id, k]));
+  assert.equal(byId.size, keys.length, "Duplicate key id");
+  assert.equal(byId.has("knob"), knob && ff === "75%");
+  const enter = byId.get("enter");
+  assert.deepEqual([enter.shape, enter.w, enter.h], iso ? ["iso-enter", 1.5, 2] : ["rect", 2.25, 1]);
+  assert.equal(byId.get("lshift").w, iso ? 1.25 : 2.25);
+  assert.equal(byId.has("iso-extra"), iso);
+  assert.equal(byId.get("num-0")?.label ?? byId.get("esc").sub, iso ? "\\" : "`");
+  const legends = {
+    KeyQ: "Q", KeyW: "W", KeyE: "E", KeyR: "R", KeyT: "T", KeyY: "Y", KeyZ: "Z",
+    Minus: iso ? "'" : "-", Equal: iso ? "ì" : "=", BracketLeft: iso ? "è" : "[",
+    BracketRight: iso ? "+" : "]", Semicolon: iso ? "ò" : ";", Quote: iso ? "à" : "'",
+    Backslash: iso ? "ù" : "\\", Slash: iso ? "-" : "/", AltRight: iso ? "AltGr" : "ALT",
+  };
+  if (iso) legends.IntlBackslash = "< >";
+  for (const [code, label] of Object.entries(legends)) {
+    assert.deepEqual(keys.filter((k) => k.code === code).map((k) => k.label), [label], code);
+  }
+
+  const edges = new Map();
+  const boxes = keys.flatMap(rects);
+  for (const [i, a] of boxes.entries()) {
+    assert.ok(a.x >= 0 && a.y >= 0 && a.w > 0 && a.h > 0 && a.x + a.w <= cols && a.y + a.h <= rows, a.id);
+    for (const b of boxes.slice(i + 1)) {
+      const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      assert.ok(ox <= EPSILON || oy <= EPSILON, "Overlap " + a.id + " / " + b.id);
+    }
+    if (cols >= 18 && a.x >= 15.3) continue;
+    const row = a.y.toFixed(2);
+    edges.set(row, Math.max(edges.get(row) || 0, a.x + a.w));
+  }
+  assert.equal(edges.size, Math.floor(rows));
+  for (const [row, edge] of edges) {
+    assert.equal(edge, cols >= 18 ? 15 : cols, "Misaligned main row " + row);
+  }
+
+  // Every key should be reachable from the single Tab stop.
+  const visited = new Set([0]);
+  for (const index of visited) {
+    for (const dir of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
+      visited.add(neighborIndex(keys, index, dir));
     }
   }
-  return true; // bounding boxes touch but real shapes do not
+  assert.deepEqual(keys.filter((_, i) => !visited.has(i)).map((k) => k.id), [], "Unreachable keys");
+  console.log(ff, layout, knob ? "with knob" : "", keys.length, "keys OK");
 }
 
 for (const ff of FORM_FACTORS) {
-  for (const lm of ["ANSI", "ISO-IT"]) {
-    const g = buildLayoutGeometry(ff, lm, false);
-    const keys = g.keys;
-    const issues = [];
-
-    const ids = new Set();
-    for (const k of keys) {
-      if (ids.has(k.id)) issues.push("DUPLICATE id " + k.id);
-      ids.add(k.id);
-    }
-
-    for (let i = 0; i < keys.length; i++) {
-      for (let j = i + 1; j < keys.length; j++) {
-        const a = keys[i];
-        const b = keys[j];
-        const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-        const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-        if (ox > 0.001 && oy > 0.001 && !overlapsLShape(a, b)) {
-          issues.push(`OVERLAP ${a.id}[${a.x},${a.y},w${a.w}] x ${b.id}[${b.x},${b.y},w${b.w}]`);
-        }
-      }
-    }
-
-    // Main block (left of the nav/numpad clusters) right edges per row
-    const rowEdges = {};
-    for (const k of keys) {
-      if (k.x >= 15.3 && (ff === "TKL (80%)" || ff === "Full / 96%")) continue;
-      if (k.id === "esc" && k.y === 0 && ff !== "60%" && ff !== "65%" && ff !== "Alice / Split") continue;
-      const r = k.y.toFixed(2);
-      rowEdges[r] = Math.max(rowEdges[r] || 0, k.x + k.w);
-    }
-    console.log(`${ff.padEnd(14)} ${lm.padEnd(7)} cols=${g.cols.toFixed(2)} rows=${g.rows.toFixed(2)} keys=${keys.length}`);
-    console.log("    row right-edges: " + Object.entries(rowEdges).map(([y, x]) => `${y}:${x.toFixed(2)}`).join("  "));
-    for (const s of issues) {
-      failures++;
-      console.log("    !! " + s);
-    }
+  for (const iso of [false, true]) {
+    checkLayout(ff, iso, false);
+    if (ff === "75%") checkLayout(ff, iso, true);
   }
 }
-
-if (failures) {
-  console.error(`\n${failures} geometry problem(s)`);
-  process.exit(1);
-}
-console.log("\nGeometry OK: no overlaps or duplicate ids");
+console.log("Geometry, legends and navigation OK");

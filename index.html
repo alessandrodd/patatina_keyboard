@@ -44,7 +44,7 @@
             </svg>
             <h1 id="headerTitle">Build Your Dream Keyboard</h1>
           </div>
-          <p id="headerSubtitle">
+          <p id="headerSubtitle" lang="it">
             Buon Natale, Patatina — scegli ogni dettaglio, prova il suono dei tasti e mandami la tua creazione.
           </p>
         </div>
@@ -158,7 +158,7 @@
 
     <main class="app-shell">
       <!-- Live Interactive Keyboard Preview Stage -->
-      <section class="stage-card" aria-label="Live keyboard preview">
+      <section class="stage-card" id="preview" tabindex="-1" aria-label="Live keyboard preview">
         <!-- Peeking flat stylized black kitty with huge emerald green eyes -->
         <svg class="peeking-black-kitty" viewBox="0 0 110 58" width="96" height="50" aria-hidden="true">
           <!-- Pointy ears -->
@@ -201,7 +201,7 @@
           </div>
 
           <div class="stage-controls-right">
-            <button class="btn-secondary" id="muteSoundBtn" type="button" aria-pressed="false">🔊 Sound On</button>
+            <button class="btn-secondary" id="muteSoundBtn" type="button" aria-label="Sound" aria-pressed="true">🔊 Sound On</button>
           </div>
         </div>
 
@@ -213,11 +213,12 @@
         </div>
 
         <div class="typing-bar">
+          <button type="button" class="btn-secondary" id="zoomKeysBtn" aria-pressed="false" aria-controls="keyboardCanvasWrap">Zoom keys</button>
           <input
             type="text"
             id="typingTestInput"
             class="typing-input"
-            placeholder="Tap keys or type here to test the sound…"
+            placeholder="Type to test…"
             aria-label="Typing test: type here to hear your switches"
             autocomplete="off"
             autocapitalize="off"
@@ -229,6 +230,7 @@
         <div id="compatBanner" class="compat-banner" role="status" aria-live="polite" hidden></div>
       </section>
 
+      <a class="skip-link" href="#build">Skip to build</a>
       <!-- Step Navigation -->
       <section id="catalogSection" aria-label="Parts picker">
         <nav class="steps-nav" id="stepTabs" aria-label="Builder steps"></nav>
@@ -244,14 +246,14 @@
               class="search-input"
               aria-label="Search parts"
               enterkeyhint="search"
-              placeholder="Search Yunzii, cats, bears, sakura, matcha, barebone, translucent…"
+              placeholder="Search parts or colours…"
             />
             <select id="vendorSelect" class="vendor-select" aria-label="Filter by European shop">
               <option value="all">All EU Shops</option>
             </select>
             <label class="compat-check">
               <input type="checkbox" id="compatToggle" checked />
-              Compatible with my layout only
+              Match layout and socket
             </label>
             <span class="results-count" id="resultsCount" role="status" aria-live="polite"></span>
           </div>
@@ -269,8 +271,9 @@
     </main>
 
     <!-- Sticky Bottom Build Dock -->
-    <aside class="build-dock" aria-label="Current keyboard build">
+    <aside class="build-dock" id="build" tabindex="-1" aria-label="Current keyboard build">
       <div class="dock-inner">
+        <a class="preview-link" href="#preview" aria-label="Back to preview" title="Back to preview">↑ <span>Preview</span></a>
         <div class="dock-slots" id="buildDockSlots"></div>
         <button class="btn-finish" id="finishBuildBtn" type="button" disabled>
           Pick parts to finish ✨
@@ -328,20 +331,20 @@
           </svg>
         </div>
 
-        <h2 id="welcomeTitle">Buon Natale! 🎄✨</h2>
-        <p class="modal-lead" id="welcomeMessage"></p>
+        <h2 id="welcomeTitle" lang="it" tabindex="-1">Buon Natale! 🎄✨</h2>
+        <p class="modal-lead" id="welcomeMessage" lang="it"></p>
         <div class="welcome-perks">
           <div class="perk-box">
-            <strong>🇪🇺 Real EU &amp; Yunzii Shops</strong>
-            Every part is real, in stock, and ready to ship to Germany.
+            <strong>🇪🇺 EU shops &amp; YUNZII</strong>
+            Check stock and shipping at the shop.
           </div>
           <div class="perk-box">
             <strong>🐾 ANSI, ISO-IT &amp; Cute Sets</strong>
-            Auto-matched layouts, barebone kits, and cute cat &amp; bear keycaps.
+            Find kits and keycaps for your layout.
           </div>
           <div class="perk-box">
             <strong>🔊 Live 2D Preview &amp; Sound</strong>
-            Tap or type on your virtual board to test how your switches feel &amp; sound.
+            Tap a key to hear a simulated switch.
           </div>
         </div>
         <button class="btn-primary-full" id="startBuildingBtn" type="button">
@@ -354,24 +357,27 @@
     <div class="modal-backdrop" id="finishModal" hidden role="dialog" aria-modal="true" aria-labelledby="finishModalTitle">
       <div class="modal-card">
         <button class="modal-close" id="closeFinishModalBtn" type="button" aria-label="Close">×</button>
-        <h2 id="finishModalTitle">Your Dream Keyboard is Ready! 🎁</h2>
+        <h2 id="finishModalTitle">Review Your Build 🎁</h2>
         <p class="modal-lead">
-          Review your build below, add an optional note, then tap the WhatsApp button to send your Italian message to any contact!
+          Check key sizes, switch quantities and hot-swap support at the shop. Add a note, then choose a contact in WhatsApp.
         </p>
 
+        <p id="finishWarnings" class="compat-banner" hidden></p>
         <div class="summary-list" id="finishPartsList"></div>
 
         <label class="note-label" for="personalNoteInput">Add a little note (optional)</label>
         <textarea
-          id="personalNoteInput"
+          id="personalNoteInput" lang="it"
           class="note-textarea"
           maxlength="300"
           placeholder="es. Mi sono innamorata di questi keycap! ❤️"
         ></textarea>
 
-        <div class="wa-preview-box" id="whatsappPreviewText" tabindex="0" aria-label="WhatsApp message preview"></div>
+        <div class="note-label" id="previewLabel">WhatsApp message preview</div>
+        <div class="wa-preview-box" id="whatsappPreviewText" tabindex="0" role="region" aria-labelledby="previewLabel" lang="it"></div>
         <p class="wa-length-note" id="waLengthNote" role="status" hidden></p>
 
+        <textarea id="manualCopy" class="note-textarea" readonly hidden aria-label="Select and copy manually"></textarea>
         <div class="modal-actions">
           <a
             id="sendWhatsAppBtn"

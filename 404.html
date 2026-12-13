@@ -3,20 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Back to Build Your Dream Keyboard…</title>
-    <script>
-      // GitHub Pages project sites live under /<repo>/, user sites at /. Send everything back to the app root once.
-      (function () {
-        var parts = location.pathname.split("/").filter(Boolean);
-        var onProjectSite = /\.github\.io$/.test(location.hostname) && parts.length > 0;
-        var target = onProjectSite ? "/" + parts[0] + "/" : "/";
-        // never redirect to the page we are already on (would loop if the app itself is not deployed there)
-        if (location.pathname !== target) location.replace(target + location.hash);
-      })();
-    </script>
-    <noscript><meta http-equiv="refresh" content="0; url=./" /></noscript>
+    <title>Page not found · Build Your Dream Keyboard</title>
+    <style>
+      body { background: #fff8f3; color: #32262b; font: 1rem/1.5 system-ui, sans-serif; margin: 12vh auto; max-width: 32rem; padding: 1rem; }
+      a { color: #225442; font-weight: 700; }
+    </style>
   </head>
   <body>
-    <p>Taking you back to <a href="./">Build Your Dream Keyboard</a>…</p>
+    <h1>Page not found</h1>
+    <p><a id="home" href="./">Return to the keyboard workshop</a></p>
+    <script>
+      // GitHub Pages project URLs start with the repository name. Keep the build fragment on recovery.
+      const segments = location.pathname.split("/").filter(Boolean);
+      const project = location.hostname.endsWith(".github.io") && segments.length > 1;
+      const home = new URL(project ? "/" + segments[0] + "/" : "/", location.origin);
+      home.search = location.search;
+      home.hash = location.hash;
+      document.getElementById("home").href = home.href;
+      if (home.pathname !== location.pathname) location.replace(home.href);
+    </script>
   </body>
 </html>

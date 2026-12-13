@@ -1,7 +1,7 @@
 /**
  * Web Audio API mechanical switch acoustic synthesizer.
  * Models key downstroke (stem impact + housing resonance + optional tactile bump/click bar)
- * and subtle keycap upstroke, with deeper stabilized acoustics for Spacebar / Enter / Shift.
+ * with deeper stabilized acoustics for Spacebar / Enter / Shift.
  */
 
 export class SwitchSoundEngine {
@@ -9,49 +9,43 @@ export class SwitchSoundEngine {
     this.ctx = null;
     this.master = null;
     this.noiseBuffer = null;
-    this.muted = false;
+    this._muted = false;
     this.activeVoices = 0;
     this.demoTimers = [];
-    this._unlockBound = false;
-    this._installUnlock();
-  }
-
-  /**
-   * iOS / Android browsers keep an AudioContext "suspended" until it is resumed *inside* a user gesture.
-   * Listen once for the first real gesture anywhere on the page, create + resume the context and play a
-   * one-sample silent buffer (the classic iOS unlock). After that every later sound is allowed.
-   */
-  _installUnlock() {
-    if (this._unlockBound || typeof window === "undefined") return;
-    this._unlockBound = true;
-    const events = ["pointerdown", "touchend", "mousedown", "keydown"];
-    const unlock = () => {
-      const ctx = this._ensureContext();
-      if (!ctx) return;
-      try {
-        const buf = ctx.createBuffer(1, 1, 22050);
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        src.connect(ctx.destination);
-        src.start(0);
-      } catch {
-        // ignore
-      }
-      if (ctx.state === "running") {
-        events.forEach((ev) => window.removeEventListener(ev, unlock, true));
-      }
-    };
-    events.forEach((ev) => window.addEventListener(ev, unlock, { capture: true, passive: true }));
-    // Coming back to the tab/app (iOS can leave the context "interrupted"): resume on the next gesture
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && this.ctx && this.ctx.state !== "running") {
-        this.ctx.resume().catch(() => {});
-      }
+      if (document.hidden) this.stopDemo();
     });
   }
 
+  get muted() {
+    return this._muted;
+  }
+
+  set muted(value) {
+    this._muted = Boolean(value);
+    if (this.muted) this.stopDemo();
+    if (this.master) {
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.003);
+    }
+  }
+
+  stopDemo() {
+    this.demoTimers.forEach((timer) => clearTimeout(timer));
+    this.demoTimers.length = 0;
+    this._pendingArgs = null;
+  }
+
+  // Prepare on a sound-producing gesture, or on typing-field focus before the software keyboard opens.
+  prepare() {
+    const ctx = this._ensureContext();
+    if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+  }
+
   _ensureContext() {
-    if (!this.ctx) {
+    if (this.muted) return null;
+    if (!this.ctx || this.ctx.state === "closed") {
+      this.noiseBuffer = null;
+      this._resuming = false;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
       try {
@@ -69,10 +63,6 @@ export class SwitchSoundEngine {
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.9;
       this.master.connect(comp).connect(this.ctx.destination);
-    }
-    // "suspended" (autoplay policy) and "interrupted" (iOS phone call / app switch) both need a resume
-    if (this.ctx.state !== "running") {
-      this.ctx.resume().catch(() => {});
     }
     if (!this.noiseBuffer && this.ctx) {
       const length = Math.floor(this.ctx.sampleRate * 0.14);
@@ -94,23 +84,29 @@ export class SwitchSoundEngine {
    * @param {"aluminum"|"acrylic"|"polycarbonate"|"wood"|"abs"} caseMaterial
    */
   play(profile = "creamy", keyKind = "alpha", caseMaterial = "aluminum") {
-    if (this.muted) return;
+    if (this.muted || document.hidden) return;
     const ctx = this._ensureContext();
     if (!ctx || !this.master) return;
-    // Not unlocked yet (the very first gesture is still resuming the context): remember only the latest key and
-    // play it once the context is running, instead of dropping it or queueing a burst of stale sounds.
+    // Resume suspended or interrupted audio inside the gesture. Keep only the latest pending press.
     if (ctx.state !== "running") {
       this._pendingArgs = [profile, keyKind, caseMaterial];
+      if (this._resuming) return;
+      this._resuming = true;
       ctx
         .resume()
         .then(() => {
+          this._resuming = false;
           const args = this._pendingArgs;
           this._pendingArgs = null;
           if (args && ctx.state === "running") this.play(...args);
         })
-        .catch(() => {});
+        .catch(() => {
+          this._resuming = false;
+          this._pendingArgs = null;
+        });
       return;
     }
+    this._pendingArgs = null;
     // Cap polyphony: a held-down key or a button-mash can never pile up hundreds of live nodes
     if (this.activeVoices >= 18) return;
 
@@ -268,13 +264,11 @@ export class SwitchSoundEngine {
 
   /** Play a cheerful 5-key demo riff when clicking "Hear" on a switch card (restarts cleanly if clicked again). */
   playDemoSequence(profile = "creamy", caseMaterial = "aluminum") {
-    this.demoTimers.forEach((t) => clearTimeout(t));
-    this.demoTimers = [];
-    // Make sure the context is created/resumed inside this click, then fire the riff
-    this._ensureContext();
-    const seq = ["alpha", "alpha", "alpha", "mod", "space"];
-    seq.forEach((kind, i) => {
-      this.demoTimers.push(setTimeout(() => this.play(profile, kind, caseMaterial), i * 95));
+    this.stopDemo();
+    if (this.muted || document.hidden || !this._ensureContext()) return;
+    this.play(profile, "alpha", caseMaterial);
+    ["alpha", "alpha", "mod", "space"].forEach((kind, i) => {
+      this.demoTimers.push(setTimeout(() => this.play(profile, kind, caseMaterial), (i + 1) * 95));
     });
   }
 }

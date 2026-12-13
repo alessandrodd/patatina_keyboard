@@ -8,6 +8,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scraper"))
@@ -16,9 +17,14 @@ from enrich_catalog import (  # noqa: E402  (shared rules: the verifier uses the
     CURRENCY_RE,
     FOREIGN_LAYOUT_RE,
     IT_LAYOUT_RE,
-    KEYCAP_ADDON_STRONG_RE,
+    NON_ESC_SIZE,
     NON_KEYBOARD_RE,
+    SHOPIFY,
     contrast_ratio,
+    detect_layouts,
+    detect_variant_layouts,
+    is_addon_keycap_variant,
+    scrub_prices,
 )
 
 
@@ -36,12 +42,23 @@ def iter_strings(obj):
 def assert_no_price_keys(obj, path="root") -> None:
     if isinstance(obj, dict):
         for k, v in obj.items():
-            if "price" in k.lower() and k != "prices_hidden":
+            if ("price" in k.lower() or k.lower() in {"cost", "amount", "msrp"}) and not (path == "root" and k == "prices_hidden"):
                 raise AssertionError(f"Found price field at {path}.{k}")
             assert_no_price_keys(v, f"{path}.{k}")
     elif isinstance(obj, list):
         for idx, item in enumerate(obj):
             assert_no_price_keys(item, f"{path}[{idx}]")
+
+
+def check_url(url: str) -> None:
+    parts = urlsplit(url)
+    assert parts.scheme == "https" and parts.hostname and not re.search(r"\s", url), f"Invalid URL: {url}"
+
+
+def check_palette(pal: dict, item_id: str) -> None:
+    for key in ("alpha", "mod", "accent", "legend", "case"):
+        assert re.fullmatch(r"#[0-9a-fA-F]{6}", pal.get(key, "")), f"Bad palette colour {key} on {item_id}"
+    assert contrast_ratio(pal["alpha"], pal["legend"]) >= 4.5, f"Illegible legend on {item_id}"
 
 
 def main() -> None:
@@ -52,12 +69,25 @@ def main() -> None:
     # 1. Verify zero prices anywhere in public catalog
     assert catalog.get("prices_hidden") is True, "prices_hidden flag must be True"
     assert_no_price_keys(catalog)
+    for amount in ("€49,99", "55.99 EUR", "$18", "USD 125.00", "12,50€"):
+        assert scrub_prices(f"A {amount} B") == "A B", f"Incomplete price removal for {amount}"
+
+    # Exercise ambiguous shop text even when the corresponding products are out of stock.
+    assert detect_layouts("PBT Keycaps", "Includes ISO UK", "keycap", "keychron_it") == ["ANSI"]
+    assert detect_layouts("ISO Keyboard", "ISO Collection", "board", "keychron_it") == []
+    assert detect_variant_layouts("IT--ISO") == ["ISO-IT"]
+    assert detect_variant_layouts("DE-ISO", is_barebone=True) == ["ISO-IT"]
+    for variant in ("Portugal-ISO", "Regno Unito-ISO", "Svizzera-ISO", "Russo-ANSI"):
+        assert not {"ANSI", "ISO-IT"}.intersection(detect_variant_layouts(variant) or []), variant
 
     items = catalog.get("items", [])
     assert len(items) >= 500, f"Expected >= 500 catalog items, got {len(items)}"
 
     # 2. Validate every item schema
-    required_fields = {"id", "category", "title", "vendor", "country", "url", "image", "variants", "layouts", "palette"}
+    required_fields = {
+        "id", "category", "title", "vendor", "vendor_id", "country", "url", "image",
+        "variants", "layouts", "palette", "themes",
+    }
     ids = set()
     cats = Counter()
     for it in items:
@@ -65,9 +95,28 @@ def main() -> None:
         assert not missing, f"Item {it.get('id')} missing fields: {missing}"
         assert it["id"] not in ids, f"Duplicate id: {it['id']}"
         ids.add(it["id"])
-        assert it["url"].startswith("https://"), f"Invalid url: {it['url']}"
-        assert it["image"].startswith("http"), f"Invalid image url: {it['image']}"
-        assert len(it["variants"]) >= 1, f"Item {it['id']} has no variants"
+        check_url(it["url"])
+        check_url(it["image"])
+        labels = [v["label"].strip().casefold() for v in it["variants"]]
+        assert labels and all(labels) and len(labels) == len(set(labels)), f"Bad options on {it['id']}"
+        check_palette(it["palette"], it["id"])
+        if it["vendor_id"] in SHOPIFY:
+            assert len({v.get("shopify_id") for v in it["variants"]}) == len(labels), it["id"]
+        for v in it["variants"]:
+            if v.get("image"):
+                check_url(v["image"])
+            if "palette" in v:
+                check_palette(v["palette"], it["id"])
+            if it["vendor_id"] in SHOPIFY:
+                assert re.fullmatch(r"[0-9]+", v.get("shopify_id", "")), f"Missing Shopify variant on {it['id']}"
+            if it["category"] in {"board", "switch", "keycap", "artisan"}:
+                assert v.get("socket_type", it["socket_type"]) in {"mx", "low_profile", "choc"}, it["id"]
+            if it["category"] == "artisan":
+                assert not NON_ESC_SIZE.search(v["label"] + " " + it["title"]), f"Wrong Esc size on {it['id']}"
+            if it["category"] == "switch":
+                assert v.get("sound_profile", it["sound_profile"]) in {
+                    "tactile", "creamy", "silent", "thocky", "clacky", "clicky"
+                }, f"Bad sound on {it['id']}"
         cats[it["category"]] += 1
 
     # 2b. No price/currency text anywhere in the public catalog (titles, variants, brands ...)
@@ -76,27 +125,30 @@ def main() -> None:
         assert not m, f"Currency text leaked into catalog: {m.group(0)!r} in {text[:80]!r}"
 
     # 2c. Data quality gates
-    hex_re = re.compile(r"^#[0-9a-fA-F]{6}$")
+    assert catalog["counts"] == dict(cats), "Wrong category counts"
+    assert catalog["vendors"] == sorted({it["vendor"] for it in items})
+    assert catalog["vendor_count"] == len(catalog["vendors"])
+    assert {"DE", "IT", "EU"} <= {it["country"] for it in items}
     for it in items:
         cat = it["category"]
         assert not NON_KEYBOARD_RE.search(it["title"]), f"Accessory leaked into catalog: {it['title']}"
-        pal = it["palette"]
-        for key in ("alpha", "mod", "accent", "legend", "case"):
-            assert hex_re.match(pal.get(key, "")), f"Bad palette colour {key} on {it['id']}"
-        assert contrast_ratio(pal["alpha"], pal["legend"]) >= 4.5, f"Illegible legend colour on {it['id']}"
         if cat in ("board", "keycap"):
             assert it["layouts"], f"{it['id']} has no supported layout"
             assert set(it["layouts"]) <= {"ANSI", "ISO-IT"}, f"{it['id']} bad layouts {it['layouts']}"
+            assert set(it["layouts"]) == {lay for v in it["variants"] for lay in v["layouts"]}, it["id"]
             is_bare = bool(it.get("barebone_option"))
             for v in it["variants"]:
+                assert v["layouts"], f"Missing variant layout on {it['id']}"
                 lab = v["label"]
+                if "ISO-IT" in v["layouts"] and not is_bare:
+                    assert IT_LAYOUT_RE.search(lab) or IT_LAYOUT_RE.search(it["title"]), it["id"]
                 if FOREIGN_LAYOUT_RE.search(lab) and not IT_LAYOUT_RE.search(lab):
                     # Barebone ISO boards have no printed legends so any ISO barebone works for ISO-IT
                     assert is_bare and re.search(r"\biso\b", lab, re.I), (
                         f"Non-Italian layout variant leaked: {it['title']} / {lab}"
                     )
                 if cat == "keycap":
-                    assert not KEYCAP_ADDON_STRONG_RE.search(lab), f"Add-on keycap variant leaked: {it['title']} / {lab}"
+                    assert not is_addon_keycap_variant(lab), f"Add-on keycap variant leaked: {it['title']} / {lab}"
                 for lay in v.get("layouts", []):
                     assert lay in ("ANSI", "ISO-IT"), f"bad variant layout {lay} on {it['id']}"
         if cat == "switch":
@@ -112,7 +164,10 @@ def main() -> None:
     iso_keycaps = [x for x in items if x["category"] == "keycap" and "ISO-IT" in x["layouts"]]
     barebones = [x for x in items if x["category"] == "board" and x.get("barebone_option")]
     sandwich_or_ice = [
-        x for x in items if x["category"] == "board" and (x.get("mount_style") == "sandwich" or x.get("translucent"))
+        x for x in items if x["category"] == "board" and (
+            x.get("mount_style") == "sandwich" or x.get("sandwich_foam")
+            or x.get("translucent") or any(v.get("translucent") for v in x["variants"])
+        )
     ]
     cute_cat_bear = [
         x for x in items if any(t in (x.get("themes") or []) for t in ("cat", "bear", "cute"))
@@ -124,7 +179,14 @@ def main() -> None:
     assert len(ansi_boards) >= 80, f"Too few ANSI boards: {len(ansi_boards)}"
     assert len(ansi_keycaps) >= 120, f"Too few ANSI keycaps: {len(ansi_keycaps)}"
     assert len(iso_boards) >= 20, f"Too few ISO-IT boards: {len(iso_boards)}"
-    assert len(iso_keycaps) >= 15, f"Too few ISO-IT keycaps: {len(iso_keycaps)}"
+    # The cache contains 14 confirmed IT sets. Generic ISO Enter support alone does not supply Italian legends.
+    assert len(iso_keycaps) >= 14, f"Too few ISO-IT keycaps: {len(iso_keycaps)}"
+    iso_physical = [
+        x for x in items if x["category"] == "keycap" and ("ISO-IT" in x["layouts"] or x.get("iso_physical"))
+    ]
+    assert len(iso_physical) >= 15, "Too few physical ISO sets"
+    for socket in ("mx", "low_profile"):
+        assert any(x["socket_type"] == socket for x in iso_keycaps), f"No Italian keycaps for {socket}"
     assert len(barebones) >= 20, f"Too few barebone kits: {len(barebones)}"
     assert len(sandwich_or_ice) >= 15, f"Too few sandwich/translucent boards: {len(sandwich_or_ice)}"
     assert len(cute_cat_bear) >= 40, f"Too few cute/cat/bear items: {len(cute_cat_bear)}"
@@ -149,7 +211,9 @@ def main() -> None:
 
     # 5. Validate config.json
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-    assert "appTitle" in cfg and "whatsappHeader" in cfg
+    assert cfg["defaultLayout"] == "ANSI" and cfg["whatsappPhone"] == ""
+    assert all(cfg.get(k) for k in ("appTitle", "subtitle", "welcomeTitle", "welcomeMessage", "whatsappHeader", "whatsappFooter"))
+    assert not any(CURRENCY_RE.search(value) for value in iter_strings(cfg))
 
     print("ALL VERIFICATION CHECKS PASSED!")
     print(f"  Total items:        {len(items)} across {catalog['vendor_count']} EU/DE/IT shops")
@@ -159,7 +223,7 @@ def main() -> None:
     print(f"  ISO-IT boards:      {len(iso_boards)}")
     print(f"  ISO-IT keycaps:     {len(iso_keycaps)}")
     print(f"  Barebone kits:      {len(barebones)}")
-    print(f"  Sandwich / Ice:     {len(sandwich_or_ice)}")
+    print(f"  Mount / foam / ice: {len(sandwich_or_ice)}")
     print(f"  Cute / Cat / Bear:  {len(cute_cat_bear)}")
     print(f"  YUNZII total:       {len(yunzii_items)} ({len(yunzii_boards)} keyboards)")
     print(f"  Switch types:       {dict(sw_types)}")

@@ -14,7 +14,7 @@ TOTAL_BUDGET_EUR = 200.0
 BUDGET_CAPS_EUR = {
     "board": 145.0,       # Barebone kits, cases, DIY kits, Yunzii/Akko/Keychron boards
     "switch": 35.0,       # Switch packs
-    "keycap": 60.0,       # Full keycap sets & ISO-DE/cute kits
+    "keycap": 60.0,       # Full keycap sets & ISO-IT/cute kits
     "artisan": 35.0,      # Single artisan / cute cat/bear / novelty accent keycaps
     "deskmat": 30.0,      # Deskmats
     "cable": 35.0,        # Coiled / aviator / USB-C cables

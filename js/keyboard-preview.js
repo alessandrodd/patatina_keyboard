@@ -1,7 +1,7 @@
 /**
  * Rich 2D interactive mechanical keyboard preview renderer.
  * Supports:
- *  - True ANSI (US QWERTY) default & Italian ISO-IT (QWERTY, L-shaped ISO Enter, split 1.25u Left Shift + <>|, è/ò/à/ù/ì)
+ *  - True ANSI (US QWERTY) default & Italian ISO-IT (QWERTY, L-shaped ISO Enter, split 1.25u Left Shift + <>, è/ò/à/ù/ì)
  *  - Form factors: 60%, 65%, 75% (with optional rotary knob), TKL (80%), Full / 96%, Alice / Split
  *  - Case material & mount styling: aluminum, frosted/ice acrylic/PC, sandwich-mount exposed rim, wood, high/low profile
  *  - Real keycap color palettes (alpha, mod, accent, legend) + artisan/cute Esc accent badge
@@ -69,7 +69,7 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
         ["ì", "Equal"],
       ]
     : [
-        ["~", "Backquote"],
+        ["`", "Backquote"],
         ["1", "Digit1"],
         ["2", "Digit2"],
         ["3", "Digit3"],
@@ -90,7 +90,7 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     addKey(
       isEsc ? "esc" : `num-${i}`,
       isEsc ? "ESC" : lbl,
-      "",
+      isEsc ? lbl : i === 0 ? (isISO ? "|" : "~") : "",
       xPos,
       rowOffsetY,
       1,
@@ -144,7 +144,7 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
   // Row 3: Bottom alpha row
   if (isISO) {
     addKey("lshift", "⇧", "", 0, rowOffsetY + 3, 1.25, 1, "mod", "ShiftLeft");
-    addKey("iso-extra", "< >", "|", 1.25, rowOffsetY + 3, 1, 1, "alpha", "IntlBackslash");
+    addKey("iso-extra", "< >", "", 1.25, rowOffsetY + 3, 1, 1, "alpha", "IntlBackslash");
   } else {
     addKey("lshift", "SHIFT", "", 0, rowOffsetY + 3, 2.25, 1, "mod", "ShiftLeft");
   }
@@ -178,7 +178,7 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     addKey("space-l", "", "", 3.75, rowOffsetY + 4, 2.25, 1, "alpha", "Space");
     addKey("fn-mid", "FN", "", 6, rowOffsetY + 4, 1, 1, "mod", "");
     addKey("space-r", "", "", 7 + ALICE_GAP, rowOffsetY + 4, 2.75, 1, "alpha", "Space");
-    addKey("ralt", isISO ? "ALT GR" : "ALT", "", 10.25, rowOffsetY + 4, 1.25, 1, "mod", "AltRight");
+    addKey("ralt", isISO ? "AltGr" : "ALT", "", 10.25, rowOffsetY + 4, 1.25, 1, "mod", "AltRight");
     addKey("fn", "FN", "", 11.5, rowOffsetY + 4, 1, 1, "mod", "");
     addKey("rctrl", "CTRL", "", 12.5, rowOffsetY + 4, 1, 1, "mod", "ControlRight");
     addKey("left", "←", "", 13.5, rowOffsetY + 4, 1, 1, "mod", "ArrowLeft");
@@ -186,7 +186,7 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     addKey("right", "→", "", 15.5, rowOffsetY + 4, 1, 1, "mod", "ArrowRight");
   } else if (formFactor === "65%" || formFactor === "75%") {
     addKey("space", "", "", 3.75, rowOffsetY + 4, 6.25, 1, "alpha", "Space");
-    addKey("ralt", isISO ? "ALT GR" : "ALT", "", 10.0, rowOffsetY + 4, 1, 1, "mod", "AltRight");
+    addKey("ralt", isISO ? "AltGr" : "ALT", "", 10.0, rowOffsetY + 4, 1, 1, "mod", "AltRight");
     addKey("fn", "FN", "", 11.0, rowOffsetY + 4, 1, 1, "mod", "");
     addKey("rctrl", "CTRL", "", 12.0, rowOffsetY + 4, 1, 1, "mod", "ControlRight");
     addKey("left", "←", "", 13.0, rowOffsetY + 4, 1, 1, "mod", "ArrowLeft");
@@ -194,7 +194,7 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
     addKey("right", "→", "", 15.0, rowOffsetY + 4, 1, 1, "mod", "ArrowRight");
   } else {
     addKey("space", "", "", 3.75, rowOffsetY + 4, 6.25, 1, "alpha", "Space");
-    addKey("ralt", isISO ? "ALT GR" : "ALT", "", 10.0, rowOffsetY + 4, 1.25, 1, "mod", "AltRight");
+    addKey("ralt", isISO ? "AltGr" : "ALT", "", 10.0, rowOffsetY + 4, 1.25, 1, "mod", "AltRight");
     addKey("fn", "FN", "", 11.25, rowOffsetY + 4, 1.25, 1, "mod", "");
     addKey("menu", "MENU", "", 12.5, rowOffsetY + 4, 1.25, 1, "mod", "");
     addKey("rctrl", "CTRL", "", 13.75, rowOffsetY + 4, 1.25, 1, "mod", "ControlRight");
@@ -293,12 +293,14 @@ function contrastRatio(a, b) {
 
 /** Best of near-black / near-white for a background (WCAG contrast). */
 function contrastLegend(bg) {
-  return contrastRatio(bg, "#23252A") >= contrastRatio(bg, "#F5F6F8") ? "#23252A" : "#F5F6F8";
+  const ink = contrastRatio(bg, "#23252A") >= contrastRatio(bg, "#F5F6F8") ? "#23252A" : "#F5F6F8";
+  if (contrastRatio(bg, ink) >= 4.5) return ink;
+  return contrastRatio(bg, "#000000") >= 4.5 ? "#000000" : "#FFFFFF";
 }
 
 /** Use the keycap set's own legend colour, but only when it is actually readable on the key top. */
 function legendOn(bg, preferred) {
-  if (preferred && parseHex(preferred) && contrastRatio(bg, preferred) >= 4.2) return preferred;
+  if (preferred && parseHex(preferred) && contrastRatio(bg, preferred) >= 4.5) return preferred;
   return contrastLegend(bg);
 }
 
@@ -359,6 +361,31 @@ function cuteGlyphSvg(themes, cx, cy, color) {
     </g>`;
 }
 
+// Source order differs from visual order for the navigation block, numpad and ISO Enter.
+export function neighborIndex(keys, index, direction) {
+  if (direction === "Home") return 0;
+  if (direction === "End") return keys.length - 1;
+  const from = keys[index];
+  const horizontal = direction === "ArrowLeft" || direction === "ArrowRight";
+  const sign = direction === "ArrowLeft" || direction === "ArrowUp" ? -1 : 1;
+  let best = index;
+  let distance = Infinity;
+  keys.forEach((k, i) => {
+    const dx = k.x + k.w / 2 - from.x - from.w / 2;
+    const dy = k.y + k.h / 2 - from.y - from.h / 2;
+    const forward = sign * (horizontal ? dx : dy);
+    const across = Math.abs(horizontal ? dy : dx);
+    const span = horizontal ? k.h + from.h : k.w + from.w;
+    if (forward < 0.5 || across >= span / 2 - 0.01) return;
+    const score = forward + across;
+    if (score < distance) {
+      distance = score;
+      best = i;
+    }
+  });
+  return best;
+}
+
 export class KeyboardPreview {
   constructor(containerEl, onKeyTrigger) {
     this.container = containerEl;
@@ -410,10 +437,7 @@ export class KeyboardPreview {
     const cableColor = safeColor(cable?.palette?.accent || cable?.palette?.mod, "#C85A46");
     const wristColor = safeColor(wristRest?.palette?.mod, "#8B6240");
 
-    const artisanThemes = [
-      ...(artisan?.themes || []),
-      ...(keycap?.themes || []),
-    ];
+    const artisanThemes = (artisan || keycap)?.themes || [];
     const hasArtisan = Boolean(artisan);
     const hasCuteKeycap =
       hasArtisan ||
@@ -579,7 +603,7 @@ export class KeyboardPreview {
               <text x="${px + topW - 18}" y="${py + 28}" text-anchor="middle" fill="${legendColor}"
                     font-size="14" font-weight="700" font-family="'JetBrains Mono', monospace">↵</text>
               <text x="${px + topW - 18}" y="${py + 58}" text-anchor="middle" fill="${legendColor}"
-                    font-size="8.5" font-weight="600" opacity="0.72" font-family="'Plus Jakarta Sans', sans-serif">ISO</text>
+                    font-size="8.5" font-weight="600" font-family="Nunito, sans-serif">ISO</text>
             </g>
           `;
         }
@@ -600,12 +624,12 @@ export class KeyboardPreview {
                 ? cuteGlyphSvg(artisanThemes, cx, cy - 1.5, legendColor)
                 : `<text x="${cx}" y="${cy + 2.5}" text-anchor="middle" fill="${legendColor}"
                          font-size="${fontSize}" font-weight="600"
-                         font-family="'JetBrains Mono', 'Plus Jakarta Sans', monospace">${k.label}</text>`
+                         font-family="'JetBrains Mono', 'Plus Jakarta Sans', monospace">${k.label.replaceAll("<", "&lt;")}</text>`
             }
             ${
               k.sub
                 ? `<text x="${px + pw - 9}" y="${py + ph - 10}" text-anchor="middle" fill="${legendColor}"
-                         font-size="8" opacity="0.72" font-family="'JetBrains Mono', monospace">${k.sub}</text>`
+                         font-size="8" font-family="'JetBrains Mono', monospace">${k.sub}</text>`
                 : ""
             }
           </g>
@@ -669,37 +693,28 @@ export class KeyboardPreview {
         if (!this.codeToEl.has(code)) this.codeToEl.set(code, []);
         this.codeToEl.get(code).push(el);
       }
+      if (keys[idx].id === "esc" && keys[idx].sub) this.codeToEl.set("Backquote", [el]);
       if (idx === 0) el.setAttribute("tabindex", "0"); // roving tabindex: one tab stop for the whole board
 
       const press = () => {
         this._pressEl(el);
         this.onKeyTrigger(el.dataset.kind || "alpha", el.dataset.keyId || "");
       };
-      // Mouse / pen: react instantly on pointerdown. Touch: react on pointerup so that swiping the (horizontally
-      // scrollable) keyboard on a phone does not machine-gun clicks; a scroll fires pointercancel instead.
-      el.addEventListener("pointerdown", (e) => {
-        if (e.pointerType === "touch") return;
-        press();
-      });
-      el.addEventListener("pointerup", (e) => {
-        if (e.pointerType === "touch") press();
+      // A click also supports assistive activation and is cancelled by a touch scroll.
+      el.addEventListener("click", press);
+      el.addEventListener("focus", () => {
+        this.container.querySelector('.kb-key[tabindex="0"]')?.setAttribute("tabindex", "-1");
+        el.setAttribute("tabindex", "0");
       });
       el.addEventListener("keydown", (e) => {
-        if (e.repeat) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          press();
-        } else if (["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) {
-          e.preventDefault();
-          let next = idx;
-          if (e.key === "ArrowRight") next = Math.min(keyEls.length - 1, idx + 1);
-          if (e.key === "ArrowLeft") next = Math.max(0, idx - 1);
-          if (e.key === "Home") next = 0;
-          if (e.key === "End") next = keyEls.length - 1;
-          keyEls.forEach((k) => k.setAttribute("tabindex", "-1"));
-          keyEls[next].setAttribute("tabindex", "0");
-          keyEls[next].focus();
+          if (!e.repeat) press();
+          return;
         }
+        if (!["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+        e.preventDefault();
+        keyEls[neighborIndex(keys, idx, e.key)].focus();
       });
     });
   }
