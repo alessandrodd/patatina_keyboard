@@ -564,6 +564,43 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     }
 
 
+YOUTUBE_RE = re.compile(
+    r"https?://(?:www\.)?(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})"
+)
+
+
+def extract_youtube_url(text: str | None) -> str | None:
+    if not text:
+        return None
+    m = YOUTUBE_RE.search(text)
+    return f"https://www.youtube.com/watch?v={m.group(1)}" if m else None
+
+
+def detect_sound_pack(text: str, sw_type: str, sound_profile: str) -> str:
+    """Map a switch title/option to one of the 9 real microphone-recorded audio packs in ./audio/."""
+    low = text.lower()
+    if sw_type == "silent" or sound_profile == "silent":
+        return "silent"
+    if sw_type == "clicky" or sound_profile == "clicky":
+        return "mx_blue"
+    if sw_type == "tactile" or sound_profile == "tactile":
+        if re.search(r"\b(brown|braun|marrone|pewter|light tactile|banana|banane|phantom brown)\b", low):
+            return "mx_brown"
+        if re.search(r"\b(topre|\bec\b|electro[- ]capacitive|soft|marshmallow|cushion)\b", low):
+            return "topre_ec"
+        return "oreo"
+    # Linear switches split across 4 distinct real recorded linear packs
+    if re.search(r"\b(black ink|ink black|mx black|cherry.*black|vintage black|obsidian|midnight|heavy linear|oil king|dark|nero|schwarz)\b", low):
+        return "japanese_black"
+    if re.search(r"\b(milky yellow|yellow|gelb|giallo|thock|thocky|deep|morandi|vertex|rosewood|caramel|coffee|wood|boba lt)\b", low):
+        return "milky_yellow"
+    if sound_profile == "clacky" or re.search(r"\b(hmx|clack|bright|crystal|silver|argento|silber|speed|red|rot|rosso|long[- ]pole|poppy|marble)\b", low):
+        return "crystal_purple"
+    if sound_profile == "thocky":
+        return "milky_yellow"
+    return "nk_cream"
+
+
 def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
     low = (title + " " + blob).lower()
     tlow = title.lower()
@@ -607,9 +644,12 @@ def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
     m_force = re.search(r"(?<![\d.])([3-9]\d)\s*(?:g|gf|cn)\b", low)
     actuation_g = int(m_force.group(1)) if m_force else None
 
+    sound_pack = detect_sound_pack(title, sw_type, sound)
+
     return {
         "switch_type": sw_type,
         "sound_profile": sound,
+        "sound_pack": sound_pack,
         "socket_type": socket_type,
         "factory_lubed": lubed,
         "actuation_g": actuation_g,
@@ -935,7 +975,20 @@ def enrich_option(item: dict[str, Any], option: dict[str, Any]) -> None:
                 elif re.search(r"\b(red|rot|rosso|black|nero|schwarz|silver|argento|silber|yellow|gelb|giallo)\b", label, re.I):
                     kind = "linear"
         if kind and kind != item["switch_type"]:
-            option.update(switch_type=kind, sound_profile="creamy" if kind == "linear" else kind)
+            prof = "creamy" if kind == "linear" else kind
+            option.update(
+                switch_type=kind,
+                sound_profile=prof,
+                sound_pack=detect_sound_pack(f"{item['title']} {label}", kind, prof),
+            )
+        else:
+            opt_pack = detect_sound_pack(label, item["switch_type"], item["sound_profile"])
+            if opt_pack != item.get("sound_pack") and re.search(
+                r"\b(black|yellow|red|silver|brown|blue|cream|silent|ink|nero|schwarz|gelb|giallo|rot|rosso|braun|marrone|blau|blu)\b",
+                label,
+                re.I,
+            ):
+                option["sound_pack"] = opt_pack
     if cat == "keycap":
         size = re.search(r"\b(?:60|65|75)%", label) or re.search(r"\b(?:60|65|75)% keycap", item["title"], re.I)
         if size:
@@ -1072,8 +1125,14 @@ def main() -> None:
                 rec.update(detect_mount_and_case(title, blob, [v["label"] for v in valid_variants]))
                 if item.get("product_type") == "Keyboard Kit" or title in ("Praxis IM", "Bauer Lite"):
                     rec.update(build_type="barebone", barebone_option=True)
+                yt = extract_youtube_url(item.get("description"))
+                if yt:
+                    rec["sound_video_url"] = yt
             elif cat == "switch":
                 rec.update(detect_switch_meta(title, blob))
+                yt = extract_youtube_url(item.get("description"))
+                if yt:
+                    rec["sound_video_url"] = yt
             elif cat == "keycap":
                 rec.update(detect_keycap_meta(title, blob))
                 if re.search(r"\b(?:iso/ansi|ansi/iso|ansi und iso)\b", blob, re.I):

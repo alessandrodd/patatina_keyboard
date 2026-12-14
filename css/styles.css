@@ -339,6 +339,19 @@ label,
   border-color: #f3d0c8;
 }
 
+.meta-pill.is-yt {
+  text-decoration: none;
+  background: #fff5f6;
+  color: #9f2d40;
+  border-color: #f0c6ce;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.meta-pill.is-yt:hover {
+  background: #fde5e9;
+  border-color: #e4a3b0;
+}
+
 /* Keyboard Canvas */
 .keyboard-stage-body {
   background: radial-gradient(circle at 50% 30%, #ffffff 0%, #f5f0e7 100%);
@@ -940,6 +953,28 @@ img.summary-thumb.is-broken {
   background: #f7dfd9;
 }
 
+.btn-yt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  border: 1px solid #ecd4d8;
+  background: #fff7f8;
+  color: #8f2d3e;
+  font-size: 0.76rem;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.btn-yt:hover {
+  background: #fde6ea;
+  border-color: #dfaeb7;
+}
+
 .btn-pick,
 .btn-picked {
   appearance: none;
@@ -949,6 +984,7 @@ img.summary-thumb.is-broken {
   min-height: 40px;
   padding: 8px 16px;
   border-radius: 10px;
+  margin-left: auto;
   cursor: pointer;
   transition: all 0.14s ease;
 }

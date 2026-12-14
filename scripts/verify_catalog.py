@@ -153,6 +153,14 @@ def main() -> None:
                     assert lay in ("ANSI", "ISO-IT"), f"bad variant layout {lay} on {it['id']}"
         if cat == "switch":
             assert it.get("actuation_g") is None or 20 <= it["actuation_g"] <= 120
+            valid_packs = {
+                "nk_cream", "milky_yellow", "japanese_black", "crystal_purple",
+                "oreo", "mx_brown", "mx_blue", "topre_ec", "silent",
+            }
+            assert it.get("sound_pack") in valid_packs, f"Invalid sound_pack on {it['id']}: {it.get('sound_pack')}"
+            for v in it["variants"]:
+                if "sound_pack" in v:
+                    assert v["sound_pack"] in valid_packs, f"Invalid variant sound_pack on {it['id']}: {v['sound_pack']}"
 
     # 3. Verify coverage of all user-requested categories & themes
     for cat in ("board", "switch", "keycap", "artisan", "deskmat", "cable", "wrist_rest", "stabilizer"):
@@ -208,6 +216,12 @@ def main() -> None:
         "js/sound-engine.js",
     ):
         assert (ROOT / rel).exists(), f"Missing static asset: {rel}"
+
+    # 4b. Verify all 9 real recorded switch audio packs exist on disk
+    for pack in ("nk_cream", "milky_yellow", "japanese_black", "crystal_purple", "oreo", "mx_brown", "mx_blue", "topre_ec", "silent"):
+        for clip in ("a0", "a1", "a2", "a3", "mod", "space"):
+            clip_path = ROOT / "audio" / pack / f"{clip}.mp3"
+            assert clip_path.exists() and clip_path.stat().st_size > 200, f"Missing audio clip: {clip_path}"
 
     # 5. Validate config.json
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))

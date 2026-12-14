@@ -1,5 +1,5 @@
 import { KeyboardPreview } from "./keyboard-preview.js";
-import { SwitchSoundEngine } from "./sound-engine.js";
+import { SOUND_PACK_META, SwitchSoundEngine, resolvePackId } from "./sound-engine.js";
 
 const STORAGE_KEY = "dream_keeb_christmas_v2";
 const WELCOME_SEEN_KEY = "keeb_welcome_seen_v2";
@@ -205,9 +205,32 @@ function getSelectedItem(slot) {
   return { item: resolveOption(item, sel.variantLabel), variantLabel: sel.variantLabel };
 }
 
-function activeSoundProfile() {
+function activeSoundPack() {
   const sw = getSelectedItem("switch");
-  return sw?.item?.sound_profile || "creamy";
+  return resolvePackId(sw?.item?.sound_pack || sw?.item?.sound_profile || "creamy");
+}
+
+function youtubeSoundTestUrl(item, variantLabel = "") {
+  if (item.sound_video_url) return item.sound_video_url;
+  const stripNoise = (s) =>
+    String(s || "")
+      .replace(/\([^)]*(?:pcs|pieces|st[üu]ck|pack|switches|schalter|key)[^)]*\)/gi, " ")
+      .replace(/\b\d+\s*(?:pcs|pieces|st[üu]ck|x)\b/gi, " ")
+      .replace(/\(\s*\)/g, " ")
+      .replace(/\b(?:qmk\/via|wireless|wired|mechanical|keyboard|switches?|schalter|benutzerdefinierte|tastatur|kollektion|collezione|di|tastiere|personalizzate|kabellose)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const base = stripNoise(item.title) || item.title;
+  let variantHint = "";
+  if (item.category === "switch" && variantLabel && variantLabel !== "Standard") {
+    const cleanedVar = stripNoise(variantLabel);
+    if (cleanedVar && !base.toLowerCase().includes(cleanedVar.toLowerCase())) {
+      variantHint = ` ${cleanedVar}`;
+    }
+  }
+  const suffix = item.category === "switch" ? "switch sound test" : "keyboard sound test";
+  const query = `${base}${variantHint} ${suffix}`.replace(/\s+/g, " ").trim();
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
 
 function activeCaseMaterial() {
@@ -567,9 +590,16 @@ function renderStage() {
     badges.push(`<span class="meta-pill">${escHtml(styleParts.join(" · "))}</span>`);
   }
   if (sw) {
+    const packId = resolvePackId(sw.sound_pack || sw.sound_profile);
+    sound.preload(packId);
+    const packShort = SOUND_PACK_META[packId]?.short || SOUND_DESCRIPTIONS[sw.sound_profile] || sw.sound_profile;
     const feel = SOUND_DESCRIPTIONS[sw.sound_profile] || sw.sound_profile;
+    const ytHref = youtubeSoundTestUrl(sw, sw.label);
     badges.push(
-      `<span class="meta-pill is-sound">🔊 ${escHtml(feel)}${sw.actuation_g ? ` (${sw.actuation_g}g)` : ""}</span>`
+      `<span class="meta-pill is-sound" title="Real recorded reference sample: ${escHtml(SOUND_PACK_META[packId]?.label || packShort)}">🔊 ${escHtml(packShort)} · ${escHtml(feel)}${sw.actuation_g ? ` (${sw.actuation_g}g)` : ""}</span>`
+    );
+    badges.push(
+      `<a class="meta-pill is-yt" href="${escHtml(ytHref)}" target="_blank" rel="noopener noreferrer" title="Listen to real YouTube sound tests of this exact switch">▶ Exact switch on YouTube ↗</a>`
     );
   }
   metaEl.innerHTML = badges.join("");
@@ -985,7 +1015,12 @@ function renderCatalog() {
 
     const soundBtn =
       item.category === "switch"
-        ? `<button type="button" class="btn-hear" data-hear-profile="" data-hear-id="${escHtml(item.id)}" aria-label="Hear ${escHtml(item.title)}" title="Preview switch sound" ${sound.muted ? "disabled" : ""}>🔊 Hear</button>`
+        ? `<button type="button" class="btn-hear" data-hear-pack="" data-hear-id="${escHtml(item.id)}" aria-label="Hear sample for ${escHtml(item.title)}" title="Play real recorded switch sample" ${sound.muted ? "disabled" : ""}>🔊 Hear</button>`
+        : "";
+
+    const ytBtn =
+      item.category === "switch" || item.category === "board"
+        ? `<a class="btn-yt" data-yt-link href="${escHtml(youtubeSoundTestUrl(item, selectedVar))}" target="_blank" rel="noopener noreferrer" aria-label="YouTube sound test for ${escHtml(item.title)}" title="Watch real YouTube sound test">▶ Sound test</a>`
         : "";
 
     return `
@@ -1002,7 +1037,8 @@ function renderCatalog() {
           ${variantSelect}
           <div class="part-actions">
             ${soundBtn}
-            <a class="link-subtle" href="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="View shop for ${escHtml(item.title)}">View shop ↗</a>
+            ${ytBtn}
+            <a class="link-subtle" href="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="View shop for ${escHtml(item.title)}">Shop ↗</a>
             <button type="button" data-pick-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}"></button>
           </div>
         </div>
@@ -1045,8 +1081,14 @@ function renderCatalog() {
       dots.innerHTML = [first, item.palette.mod, item.palette.accent]
         .map((color) => `<span style="background:${escHtml(color)}"></span>`).join("");
     }
-    const hear = card.querySelector("[data-hear-profile]");
-    if (hear) hear.dataset.hearProfile = item.sound_profile;
+    const hear = card.querySelector("[data-hear-pack]");
+    if (hear) {
+      const packId = resolvePackId(item.sound_pack || item.sound_profile);
+      hear.dataset.hearPack = packId;
+      hear.title = `Play real recorded sample (${SOUND_PACK_META[packId]?.short || packId})`;
+    }
+    const ytLink = card.querySelector("[data-yt-link]");
+    if (ytLink) ytLink.href = youtubeSoundTestUrl(item, variantLabel);
   }
 
   for (const card of grid.children) {
@@ -1074,8 +1116,8 @@ function renderCatalog() {
       } else {
         appState.selection[cat] = { id, variantLabel };
         appState.cardVariant.set(id, variantLabel);
-        if (cat === "switch") sound.playDemoSequence(activeSoundProfile(), activeCaseMaterial());
-        else sound.play(activeSoundProfile(), "alpha", activeCaseMaterial());
+        if (cat === "switch") sound.playDemoSequence(activeSoundPack(), activeCaseMaterial());
+        else sound.play(activeSoundPack(), "alpha", activeCaseMaterial());
       }
       if (previous && previous !== card) updateCard(previous, previous.querySelector("[data-pick-id]").dataset.option);
       updateCard(card, variantLabel);
@@ -1084,8 +1126,8 @@ function renderCatalog() {
       renderStepTabs();
     });
 
-    card.querySelector("[data-hear-profile]")?.addEventListener("click", (e) => {
-      sound.playDemoSequence(e.currentTarget.dataset.hearProfile, activeCaseMaterial());
+    card.querySelector("[data-hear-pack]")?.addEventListener("click", (e) => {
+      sound.playDemoSequence(e.currentTarget.dataset.hearPack, activeCaseMaterial());
     });
   }
 
@@ -1167,7 +1209,7 @@ function applySurpriseBuild() {
   }
   saveStateLocal();
   renderAll();
-  sound.playDemoSequence(activeSoundProfile(), activeCaseMaterial());
+  sound.playDemoSequence(activeSoundPack(), activeCaseMaterial());
 }
 
 // ---------------------------------------------------------------------------
@@ -1398,8 +1440,9 @@ async function init() {
 
   // Initialize 2D keyboard preview
   preview = new KeyboardPreview(document.getElementById("keyboardCanvasWrap"), (kind) => {
-    sound.play(activeSoundProfile(), kind, activeCaseMaterial());
+    sound.play(activeSoundPack(), kind, activeCaseMaterial());
   });
+  sound.preload(activeSoundPack());
 
   // Restore saved or shared build
   const restored = loadStateFromHashOrLocal();
@@ -1460,7 +1503,7 @@ async function init() {
 
   // Interactive typing test input
   const typingInput = document.getElementById("typingTestInput");
-  typingInput.addEventListener("focus", () => sound.prepare());
+  typingInput.addEventListener("focus", () => sound.prepare(activeSoundPack()));
   let physicalInput = false;
   typingInput.addEventListener("keydown", (e) => {
     physicalInput = Boolean(e.code && e.key !== "Unidentified");
@@ -1468,7 +1511,7 @@ async function init() {
     if (e.repeat || e.isComposing || (e.ctrlKey && !e.getModifierState("AltGraph")) || e.metaKey) return;
     if (!e.code || e.key === "Unidentified" || e.key === "Tab") return;
     const kind = preview.triggerCode(e.code) || (e.code === "Space" ? "space" : "alpha");
-    sound.play(activeSoundProfile(), kind, activeCaseMaterial());
+    sound.play(activeSoundPack(), kind, activeCaseMaterial());
   });
 
   typingInput.addEventListener("keyup", () => { physicalInput = false; });
@@ -1477,7 +1520,7 @@ async function init() {
   typingInput.addEventListener("input", (e) => {
     if (e.isComposing || e.inputType !== "insertText" || !e.data || physicalInput) return;
     const code = e.data === " " ? "Space" : /^[a-z]$/i.test(e.data) ? `Key${e.data.toUpperCase()}` : "";
-    sound.play(activeSoundProfile(), preview.triggerCode(code) || "alpha", activeCaseMaterial());
+    sound.play(activeSoundPack(), preview.triggerCode(code) || "alpha", activeCaseMaterial());
   });
 
   // Sound mute toggle
@@ -1492,7 +1535,7 @@ async function init() {
     sound.muted = !sound.muted;
     muteBtn.textContent = sound.muted ? "🔇 Sound Off" : "🔊 Sound On";
     muteBtn.setAttribute("aria-pressed", String(!sound.muted));
-    document.querySelectorAll("[data-hear-profile]").forEach((btn) => { btn.disabled = sound.muted; });
+    document.querySelectorAll("[data-hear-pack]").forEach((btn) => { btn.disabled = sound.muted; });
   });
 
   // Search, vendor, compatibility toggle
