@@ -40,7 +40,8 @@ export class SwitchSoundEngine {
     this._muted = false;
     this.activeVoices = 0;
     this.demoTimers = [];
-    this.rawCache = new Map(); // packId -> Promise<Record<string, ArrayBuffer>>
+    this.demoId = 0;
+    this.rawCache = new Map(); // relative URL -> Promise<ArrayBuffer | null>
     this.decodedPacks = new Map(); // packId -> Record<string, AudioBuffer>
     this.decodingPacks = new Map(); // packId -> Promise<Record<string, AudioBuffer> | null>
     this.lastAlphaIdx = -1;
@@ -62,6 +63,7 @@ export class SwitchSoundEngine {
   }
 
   stopDemo() {
+    this.demoId++; // Invalidate pending decode callbacks as well as scheduled notes.
     this.demoTimers.forEach((timer) => clearTimeout(timer));
     this.demoTimers.length = 0;
     this._pendingArgs = null;
@@ -70,62 +72,62 @@ export class SwitchSoundEngine {
   /** Pre-fetch raw MP3 bytes (safe before first gesture) and decode if AudioContext is ready. */
   preload(packOrProfile) {
     const packId = resolvePackId(packOrProfile);
-    this._fetchRawPack(packId);
+    if (this.muted) return;
     if (this.ctx && this.ctx.state !== "closed") {
-      this._ensureDecodedPack(packId);
+      return this._ensureDecodedPack(packId);
     }
+    for (const clip of CLIP_FILES) this._fetchClip(packId, clip);
   }
 
   // Prepare on a sound-producing gesture, or on typing-field focus before the software keyboard opens.
   prepare(packOrProfile) {
     const ctx = this._ensureContext();
-    if (packOrProfile) this.preload(packOrProfile);
-    if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+    if (!ctx) return;
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
+    return this.preload(packOrProfile);
   }
 
-  _fetchRawPack(packId) {
-    if (this.rawCache.has(packId)) return this.rawCache.get(packId);
-    const promise = Promise.all(
-      CLIP_FILES.map(async (clip) => {
-        const resp = await fetch(`./audio/${packId}/${clip}.mp3`);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        return [clip, await resp.arrayBuffer()];
-      })
-    )
-      .then((entries) => Object.fromEntries(entries))
-      .catch(() => null);
-    this.rawCache.set(packId, promise);
-    return promise;
+  _fetchClip(packId, clip) {
+    const url = `./audio/${packId}/${clip}.mp3`;
+    if (!this.rawCache.has(url)) {
+      const request = fetch(url)
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.arrayBuffer();
+        })
+        .catch(() => {
+          this.rawCache.delete(url);
+          return null;
+        });
+      this.rawCache.set(url, request);
+    }
+    return this.rawCache.get(url);
   }
 
   _ensureDecodedPack(packId) {
-    if (this.decodedPacks.has(packId)) return Promise.resolve(this.decodedPacks.get(packId));
     if (this.decodingPacks.has(packId)) return this.decodingPacks.get(packId);
     const ctx = this.ctx;
     if (!ctx || ctx.state === "closed") return Promise.resolve(null);
 
-    const promise = this._fetchRawPack(packId)
-      .then(async (rawMap) => {
-        if (!rawMap || !this.ctx || this.ctx.state === "closed") return null;
-        const decoded = {};
-        await Promise.all(
-          CLIP_FILES.map(async (clip) => {
-            const buf = rawMap[clip];
-            if (!buf) return;
-            // slice(0) clones the ArrayBuffer because decodeAudioData detaches it
-            decoded[clip] = await this.ctx.decodeAudioData(buf.slice(0));
-          })
-        );
-        if (decoded.a0) {
-          this.decodedPacks.set(packId, decoded);
-          return decoded;
-        }
-        return null;
-      })
-      .catch(() => null)
-      .finally(() => {
-        this.decodingPacks.delete(packId);
-      });
+    // Keep successful clips playable even if a sibling fails. Retry missing clips
+    // on the next preload or demo, without fetching on every keystroke.
+    const decoded = this.decodedPacks.get(packId) || {};
+    const missing = CLIP_FILES.filter((clip) => !decoded[clip]);
+    if (!missing.length) return Promise.resolve(decoded);
+    this.decodedPacks.set(packId, decoded);
+    const promise = Promise.all(missing.map(async (clip) => {
+      const raw = await this._fetchClip(packId, clip);
+      if (!raw || ctx !== this.ctx || ctx.state === "closed") return;
+      try {
+        decoded[clip] = await ctx.decodeAudioData(raw.slice(0));
+      } catch {
+        this.rawCache.delete(`./audio/${packId}/${clip}.mp3`);
+      }
+    })).then(() => {
+      if (ctx !== this.ctx) return null;
+      this.decodingPacks.delete(packId);
+      return decoded;
+    });
     this.decodingPacks.set(packId, promise);
     return promise;
   }
@@ -134,6 +136,7 @@ export class SwitchSoundEngine {
     if (this.muted) return null;
     if (!this.ctx || this.ctx.state === "closed") {
       this.noiseBuffer = null;
+      this.activeVoices = 0;
       this.decodedPacks.clear();
       this.decodingPacks.clear();
       this._resuming = false;
@@ -190,12 +193,14 @@ export class SwitchSoundEngine {
       ctx
         .resume()
         .then(() => {
+          if (ctx !== this.ctx) return;
           this._resuming = false;
           const args = this._pendingArgs;
           this._pendingArgs = null;
           if (args && ctx.state === "running") this.play(...args);
         })
         .catch(() => {
+          if (ctx !== this.ctx) return;
           this._resuming = false;
           this._pendingArgs = null;
         });
@@ -206,11 +211,8 @@ export class SwitchSoundEngine {
     if (this.activeVoices >= 18) return;
 
     const decoded = this.decodedPacks.get(packId);
-    if (decoded) {
-      this._playSample(ctx, decoded, keyKind, caseMaterial);
-    } else {
-      this._playSynthFallback(ctx, packOrProfile, keyKind, caseMaterial);
-    }
+    if (decoded && this._playSample(ctx, decoded, keyKind, caseMaterial)) return;
+    this._playSynthFallback(ctx, packId, keyKind, caseMaterial);
   }
 
   _playSample(ctx, decoded, keyKind, caseMaterial) {
@@ -226,7 +228,8 @@ export class SwitchSoundEngine {
       this.lastAlphaIdx = idx;
       buf = decoded[`a${idx}`] || decoded.a0;
     }
-    if (!buf) return;
+    buf ||= decoded.a1 || decoded.a2 || decoded.a3;
+    if (!buf) return false;
 
     const matRate =
       caseMaterial === "wood"
@@ -247,11 +250,12 @@ export class SwitchSoundEngine {
 
     this.activeVoices += 1;
     src.onended = () => {
-      this.activeVoices = Math.max(0, this.activeVoices - 1);
+      if (ctx === this.ctx) this.activeVoices = Math.max(0, this.activeVoices - 1);
     };
 
     src.connect(gain).connect(this.master);
     src.start(ctx.currentTime);
+    return true;
   }
 
   _playSynthFallback(ctx, profile, keyKind, caseMaterial) {
@@ -260,7 +264,7 @@ export class SwitchSoundEngine {
     let pending = 0;
     const voiceDone = () => {
       pending -= 1;
-      if (pending <= 0) this.activeVoices = Math.max(0, this.activeVoices - 1);
+      if (pending <= 0 && ctx === this.ctx) this.activeVoices = Math.max(0, this.activeVoices - 1);
     };
     this.activeVoices += 1;
     const track = (node) => {
@@ -353,29 +357,23 @@ export class SwitchSoundEngine {
    */
   playDemoSequence(packOrProfile = "nk_cream", caseMaterial = "aluminum") {
     this.stopDemo();
-    if (this.muted || document.hidden || !this._ensureContext()) return;
+    if (this.muted || document.hidden) return;
     const packId = resolvePackId(packOrProfile);
+    const demoId = this.demoId;
+    const ready = this.prepare(packId); // Resume within the user gesture.
+    if (!ready) return;
 
+    let started = false;
     const runRiff = () => {
-      if (this.muted || document.hidden) return;
+      if (started || demoId !== this.demoId || this.muted || document.hidden) return;
+      started = true;
       this.play(packId, "alpha", caseMaterial);
       ["alpha", "alpha", "mod", "space"].forEach((kind, i) => {
         this.demoTimers.push(setTimeout(() => this.play(packId, kind, caseMaterial), (i + 1) * 105));
       });
     };
 
-    if (this.decodedPacks.has(packId)) {
-      runRiff();
-    } else {
-      // Decode real MP3 samples first (takes ~20-60ms locally/CDN); fall back if slow
-      let started = false;
-      const startOnce = () => {
-        if (started) return;
-        started = true;
-        runRiff();
-      };
-      this._ensureDecodedPack(packId).then(startOnce);
-      this.demoTimers.push(setTimeout(startOnce, 250));
-    }
+    ready.then(runRiff);
+    this.demoTimers.push(setTimeout(runRiff, 250));
   }
 }

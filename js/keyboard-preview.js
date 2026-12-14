@@ -262,7 +262,7 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
   return { keys, cols: maxX, rows: maxY };
 }
 
-function shadeHex(hex, amount) {
+export function shadeHex(hex, amount) {
   const rgb = parseHex(hex) || [204, 204, 204];
   const [r, g, b] = rgb.map((v) => Math.max(0, Math.min(255, v + amount)));
   return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
@@ -299,12 +299,12 @@ function contrastLegend(bg) {
 }
 
 /** Use the keycap set's own legend colour, but only when it is actually readable on the key top. */
-function legendOn(bg, preferred) {
+export function legendOn(bg, preferred) {
   if (preferred && parseHex(preferred) && contrastRatio(bg, preferred) >= 4.5) return preferred;
   return contrastLegend(bg);
 }
 
-function safeColor(value, fallback) {
+export function safeColor(value, fallback) {
   return parseHex(value) ? (value.startsWith("#") ? value : `#${value}`) : fallback;
 }
 
@@ -319,6 +319,17 @@ const KEY_NAMES = {
   "↓": "Down arrow",
   "< >": "Less than / greater than",
 };
+
+export function keySoundKind(k) {
+  if (k.id.startsWith("space")) return "space";
+  return k.w >= 1.5 || k.role !== "alpha" ? "mod" : "alpha";
+}
+
+// Compact boards share the number-row punctuation with Escape.
+export function keyCodes(k) {
+  if (k.id === "esc" && k.sub) return ["Escape", "Backquote"];
+  return k.code ? [k.code] : [];
+}
 
 function keyAriaLabel(k) {
   if (k.id.startsWith("space")) return "Spacebar";
@@ -562,12 +573,7 @@ export class KeyboardPreview {
         // Alphas use the set's own legend colour (if readable on the key top); mods/accents always pick best contrast
         const legendColor = k.role === "alpha" ? legendOn(topFill, keyPal.legend) : contrastLegend(topFill);
         const keyAria = k.id === "esc" && hasCuteKeycap ? "Escape (cute accent key)" : keyAriaLabel(k);
-        const keyKind =
-          k.id.startsWith("space")
-            ? "space"
-            : k.w >= 1.5 || k.role === "mod" || k.role === "accent"
-              ? "mod"
-              : "alpha";
+        const keyKind = keySoundKind(k);
 
         // True L-shaped ISO Enter key!
         if (k.shape === "iso-enter") {
@@ -688,12 +694,10 @@ export class KeyboardPreview {
     this.codeToEl.clear();
     const keyEls = Array.from(this.container.querySelectorAll(".kb-key"));
     keyEls.forEach((el, idx) => {
-      const code = el.dataset.code;
-      if (code) {
+      for (const code of keyCodes(keys[idx])) {
         if (!this.codeToEl.has(code)) this.codeToEl.set(code, []);
         this.codeToEl.get(code).push(el);
       }
-      if (keys[idx].id === "esc" && keys[idx].sub) this.codeToEl.set("Backquote", [el]);
       if (idx === 0) el.setAttribute("tabindex", "0"); // roving tabindex: one tab stop for the whole board
 
       const press = () => {

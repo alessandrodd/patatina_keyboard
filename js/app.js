@@ -85,7 +85,7 @@ const appState = {
   itemsById: new Map(),
   activeStep: "board",
   activeExtraTab: "deskmat",
-  stageMode: "keyboard", // "keyboard" | "moodboard"
+  stageMode: "keyboard", // "keyboard" | "3d" | "moodboard"
   layoutMode: "ANSI",
   strictCompat: true,
   searchQuery: "",
@@ -117,6 +117,68 @@ const appState = {
 
 const sound = new SwitchSoundEngine();
 let preview = null;
+let preview3d = null;
+let loading3d = false;
+let latest3dBuild = null;
+let moduleAttempt = 0;
+
+function show3DPanel(panel) {
+  for (const child of document.getElementById("keyboard3dWrap").children) {
+    child.hidden = !child.classList.contains(`kb3d-${panel}`);
+  }
+}
+
+function fail3D(error) {
+  console.error("3D preview unavailable:", error);
+  preview3d?.dispose();
+  preview3d = null;
+  show3DPanel("fallback");
+}
+
+// Only one load may be in flight. Stage changes replace the desired build, including
+// null when leaving 3D, so a late import never mounts a hidden or obsolete board.
+async function update3D(build) {
+  latest3dBuild = build;
+  if (!build) {
+    preview3d?.setActive(false);
+    return;
+  }
+  if (loading3d) return;
+  try {
+    if (!preview3d) {
+      loading3d = true;
+      show3DPanel("loading");
+      // Failed module requests may be cached for the lifetime of the page.
+      const module = moduleAttempt
+        ? await import(`./keyboard-preview-3d.js?retry=${moduleAttempt}`)
+        : await import("./keyboard-preview-3d.js");
+      if (!latest3dBuild) return;
+      const THREE = await module.loadThree(moduleAttempt);
+      if (!latest3dBuild) return;
+      preview3d = new module.KeyboardPreview3D(
+        THREE, document.querySelector("#keyboard3dWrap .kb3d-viewport"),
+        playKey, show3DPanel, fail3D
+      );
+      preview3d.init();
+    }
+    preview3d.setActive(true, latest3dBuild);
+  } catch (error) {
+    if (!preview3d) moduleAttempt++;
+    fail3D(error);
+  } finally {
+    loading3d = false;
+  }
+}
+
+function playKey(kind) {
+  sound.play(activeSoundPack(), kind, activeCaseMaterial());
+}
+
+function typeKey(code) {
+  const view = appState.stageMode === "3d" ? preview3d : preview;
+  const kind = appState.stageMode !== "moodboard" && view?.triggerCode(code);
+  playKey(kind || (code === "Space" ? "space" : "alpha"));
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -217,19 +279,19 @@ function youtubeSoundTestUrl(item, variantLabel = "") {
       .replace(/\([^)]*(?:pcs|pieces|st[üu]ck|pack|switches|schalter|key)[^)]*\)/gi, " ")
       .replace(/\b\d+\s*(?:pcs|pieces|st[üu]ck|x)\b/gi, " ")
       .replace(/\(\s*\)/g, " ")
-      .replace(/\b(?:qmk\/via|wireless|wired|mechanical|keyboard|switches?|schalter|benutzerdefinierte|tastatur|kollektion|collezione|di|tastiere|personalizzate|kabellose)\b/gi, " ")
+      .replace(/\b(?:qmk\/via|wireless|wired|mechanical|keyboard|switch(?:es)?|schalter|benutzerdefinierte|tastatur|kollektion|collezione|di|tastiere|personalizzate|kabellose)\b/gi, " ")
+      .replace(/\s*\/\s*/g, " ")
       .replace(/\s+/g, " ")
       .trim();
-  const base = stripNoise(item.title) || item.title;
-  let variantHint = "";
+  let model = stripNoise(item.title) || item.title;
   if (item.category === "switch" && variantLabel && variantLabel !== "Standard") {
     const cleanedVar = stripNoise(variantLabel);
-    if (cleanedVar && !base.toLowerCase().includes(cleanedVar.toLowerCase())) {
-      variantHint = ` ${cleanedVar}`;
+    if (cleanedVar && !model.toLowerCase().includes(cleanedVar.toLowerCase())) {
+      model = cleanedVar.toLowerCase().includes(model.toLowerCase()) ? cleanedVar : `${model} ${cleanedVar}`;
     }
   }
   const suffix = item.category === "switch" ? "switch sound test" : "keyboard sound test";
-  const query = `${base}${variantHint} ${suffix}`.replace(/\s+/g, " ").trim();
+  const query = `${model} ${suffix}`.replace(/\s+/g, " ").trim();
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
 
@@ -589,9 +651,9 @@ function renderStage() {
     else if (board.material && board.material !== "unspecified") styleParts.push(board.material);
     badges.push(`<span class="meta-pill">${escHtml(styleParts.join(" · "))}</span>`);
   }
+  const packId = resolvePackId(sw?.sound_pack || sw?.sound_profile);
+  sound.preload(packId);
   if (sw) {
-    const packId = resolvePackId(sw.sound_pack || sw.sound_profile);
-    sound.preload(packId);
     const packShort = SOUND_PACK_META[packId]?.short || SOUND_DESCRIPTIONS[sw.sound_profile] || sw.sound_profile;
     const feel = SOUND_DESCRIPTIONS[sw.sound_profile] || sw.sound_profile;
     const ytHref = youtubeSoundTestUrl(sw, sw.label);
@@ -599,33 +661,33 @@ function renderStage() {
       `<span class="meta-pill is-sound" title="Real recorded reference sample: ${escHtml(SOUND_PACK_META[packId]?.label || packShort)}">🔊 ${escHtml(packShort)} · ${escHtml(feel)}${sw.actuation_g ? ` (${sw.actuation_g}g)` : ""}</span>`
     );
     badges.push(
-      `<a class="meta-pill is-yt" href="${escHtml(ytHref)}" target="_blank" rel="noopener noreferrer" title="Listen to real YouTube sound tests of this exact switch">▶ Exact switch on YouTube ↗</a>`
+      `<a class="meta-pill is-yt" href="${escHtml(ytHref)}" target="_blank" rel="noopener noreferrer" title="Find sound tests for this switch on YouTube">▶ Switch sound tests on YouTube ↗</a>`
     );
   }
   metaEl.innerHTML = badges.join("");
 
-  // Toggle 2D Keyboard vs Photo Moodboard
+  // Toggle 2D Keyboard vs 3D Preview vs Photo Moodboard
   const kbWrap = document.getElementById("keyboardCanvasWrap");
+  const kb3dWrap = document.getElementById("keyboard3dWrap");
   const moodWrap = document.getElementById("moodboardWrap");
-  document.getElementById("zoomKeysBtn").hidden = appState.stageMode !== "keyboard";
-  if (appState.stageMode === "keyboard") {
-    kbWrap.hidden = false;
-    moodWrap.hidden = true;
-    preview.render({
-      layoutMode: appState.layoutMode,
-      board,
-      keycap,
-      artisan,
-      deskmat,
-      cable,
-      wristRest,
-      caseColorOverride: inferVariantTint(board?.label),
-    });
-  } else {
-    kbWrap.hidden = true;
-    moodWrap.hidden = false;
-    renderMoodboard(moodWrap);
-  }
+  const previewBuild = {
+    layoutMode: appState.layoutMode,
+    board,
+    keycap,
+    artisan,
+    deskmat,
+    cable,
+    wristRest,
+    caseColorOverride: inferVariantTint(board?.label),
+  };
+
+  kbWrap.hidden = appState.stageMode !== "keyboard";
+  kb3dWrap.hidden = appState.stageMode !== "3d";
+  moodWrap.hidden = appState.stageMode !== "moodboard";
+  document.getElementById("zoomKeysBtn").hidden = kbWrap.hidden;
+  update3D(kb3dWrap.hidden ? null : previewBuild);
+  if (!kbWrap.hidden) preview.render(previewBuild);
+  if (!moodWrap.hidden) renderMoodboard(moodWrap);
 
   // Update sound badge & warnings
   const warnBox = document.getElementById("compatBanner");
@@ -1099,6 +1161,7 @@ function renderCatalog() {
       const id = card.dataset.itemId;
       appState.cardVariant.set(id, variantLabel);
       if (card.classList.contains("is-selected")) {
+        if (cat === "switch") sound.stopDemo();
         appState.selection[cat] = { id, variantLabel };
         saveStateLocal();
         renderStage();
@@ -1439,10 +1502,7 @@ async function init() {
     `${appState.catalog.items.length.toLocaleString()} parts · ${appState.catalog.vendor_count} EU shops`;
 
   // Initialize 2D keyboard preview
-  preview = new KeyboardPreview(document.getElementById("keyboardCanvasWrap"), (kind) => {
-    sound.play(activeSoundPack(), kind, activeCaseMaterial());
-  });
-  sound.preload(activeSoundPack());
+  preview = new KeyboardPreview(document.getElementById("keyboardCanvasWrap"), playKey);
 
   // Restore saved or shared build
   const restored = loadStateFromHashOrLocal();
@@ -1478,7 +1538,7 @@ async function init() {
     });
   });
 
-  // Stage mode toggle (2D Keyboard vs Photo Moodboard)
+  // Stage mode toggle and recovery from unavailable WebGL or module downloads
   const syncStageButtons = () =>
     document.querySelectorAll("[data-stage-mode]").forEach((b) => {
       const on = b.dataset.stageMode === appState.stageMode;
@@ -1494,6 +1554,24 @@ async function init() {
     });
   });
 
+  document.getElementById("kb3dFallbackBtn").addEventListener("click", () => {
+    const button = document.querySelector('[data-stage-mode="keyboard"]');
+    button.click();
+    button.focus();
+  });
+  document.getElementById("kb3dRetryBtn").addEventListener("click", () => {
+    preview3d?.dispose();
+    preview3d = null;
+    document.querySelector('[data-stage-mode="3d"]').focus();
+    renderStage();
+  });
+  window.addEventListener("pagehide", (event) => {
+    if (event.persisted) return;
+    latest3dBuild = null;
+    preview3d?.dispose();
+    preview3d = null;
+  });
+
   document.getElementById("zoomKeysBtn").addEventListener("click", (e) => {
     const wrap = document.getElementById("keyboardCanvasWrap");
     const zoomed = wrap.classList.toggle("is-zoomed");
@@ -1501,17 +1579,22 @@ async function init() {
     e.currentTarget.textContent = zoomed ? "Fit keys" : "Zoom keys";
   });
 
+  // Start decoding on touch-down so the first tap can use the recording on release.
+  document.querySelector(".keyboard-stage-body").addEventListener("pointerdown", (event) => {
+    if (event.target.closest(".kb-key, .kb3d-canvas")) sound.prepare(activeSoundPack());
+  });
+
   // Interactive typing test input
   const typingInput = document.getElementById("typingTestInput");
   typingInput.addEventListener("focus", () => sound.prepare(activeSoundPack()));
+  const italianCodes = { "è": "BracketLeft", "ì": "Equal", "ò": "Semicolon", "à": "Quote", "ù": "Backslash" };
   let physicalInput = false;
   typingInput.addEventListener("keydown", (e) => {
     physicalInput = Boolean(e.code && e.key !== "Unidentified");
     // Held keys auto-repeat dozens of times per second: one click per physical press is what a real board does
     if (e.repeat || e.isComposing || (e.ctrlKey && !e.getModifierState("AltGraph")) || e.metaKey) return;
     if (!e.code || e.key === "Unidentified" || e.key === "Tab") return;
-    const kind = preview.triggerCode(e.code) || (e.code === "Space" ? "space" : "alpha");
-    sound.play(activeSoundPack(), kind, activeCaseMaterial());
+    typeKey(e.code);
   });
 
   typingInput.addEventListener("keyup", () => { physicalInput = false; });
@@ -1519,8 +1602,11 @@ async function init() {
   // Software keyboards often emit only input events, without a physical key code.
   typingInput.addEventListener("input", (e) => {
     if (e.isComposing || e.inputType !== "insertText" || !e.data || physicalInput) return;
-    const code = e.data === " " ? "Space" : /^[a-z]$/i.test(e.data) ? `Key${e.data.toUpperCase()}` : "";
-    sound.play(activeSoundPack(), preview.triggerCode(code) || "alpha", activeCaseMaterial());
+    const code = e.data === " " ? "Space"
+      : /^[a-z]$/i.test(e.data) ? `Key${e.data.toUpperCase()}`
+      : /^[0-9]$/.test(e.data) ? `Digit${e.data}`
+      : appState.layoutMode === "ISO-IT" ? italianCodes[e.data.toLowerCase()] : "";
+    typeKey(code);
   });
 
   // Sound mute toggle
@@ -1533,6 +1619,7 @@ async function init() {
   }
   muteBtn.addEventListener("click", () => {
     sound.muted = !sound.muted;
+    if (!sound.muted) sound.prepare(activeSoundPack());
     muteBtn.textContent = sound.muted ? "🔇 Sound Off" : "🔊 Sound On";
     muteBtn.setAttribute("aria-pressed", String(!sound.muted));
     document.querySelectorAll("[data-hear-pack]").forEach((btn) => { btn.disabled = sound.muted; });

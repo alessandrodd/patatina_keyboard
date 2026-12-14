@@ -213,6 +213,7 @@ def main() -> None:
         "css/styles.css",
         "js/app.js",
         "js/keyboard-preview.js",
+        "js/keyboard-preview-3d.js",
         "js/sound-engine.js",
     ):
         assert (ROOT / rel).exists(), f"Missing static asset: {rel}"

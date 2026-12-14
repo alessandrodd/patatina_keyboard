@@ -1,9 +1,36 @@
 // Run with Node from the repo root. No DOM or package installation needed.
 import assert from "node:assert/strict";
-import { buildLayoutGeometry, neighborIndex } from "../js/keyboard-preview.js";
+import { buildLayoutGeometry, keyCodes, keySoundKind, neighborIndex } from "../js/keyboard-preview.js";
+import { CAMERA_PRESETS, fitDistance } from "../js/keyboard-preview-3d.js";
 
 const FORM_FACTORS = ["60%", "65%", "75%", "TKL (80%)", "Full / 96%", "Alice / Split"];
 const EPSILON = 0.001;
+
+// Project a bounding box large enough for a case with mat, cable and wrist rest.
+// The preview module itself must import without a browser or a Three.js download.
+function checkFraming(cols, rows) {
+  const corners = [];
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+    corners.push({ x: x * (cols + 6.6) / 2, y: y * 1.2, z: z * (rows + 7.5) / 2 });
+  }
+  for (const aspect of [300 / 215, 370 / 215, 1176 / 310]) {
+    for (const [name, view] of Object.entries(CAMERA_PRESETS)) {
+      const { yaw, pitch } = view;
+      const distance = fitDistance(corners, view, { aspect, fov: 34 });
+      let extent = 0;
+      for (const { x, y, z } of corners) {
+        const side = x * Math.cos(yaw) - z * Math.sin(yaw);
+        const forward = x * Math.sin(yaw) + z * Math.cos(yaw);
+        const up = y * Math.cos(pitch) - forward * Math.sin(pitch);
+        const depth = distance - y * Math.sin(pitch) - forward * Math.cos(pitch);
+        assert.ok(depth > 0.2 && depth < 240);
+        const halfHeight = depth * Math.tan(17 * Math.PI / 180);
+        extent = Math.max(extent, Math.abs(side) / (halfHeight * aspect), Math.abs(up) / halfHeight);
+      }
+      assert.ok(extent > 0.85 && extent < 0.99, `${name} fit at aspect ${aspect}: ${extent}`);
+    }
+  }
+}
 
 // Check both rows of ISO Enter, including the notch next to ù.
 function rects(k) {
@@ -18,6 +45,13 @@ function checkLayout(ff, iso, knob) {
   const layout = iso ? "ISO-IT" : "ANSI";
   const { keys, cols, rows } = buildLayoutGeometry(ff, layout, knob);
   const byId = new Map(keys.map((k) => [k.id, k]));
+  checkFraming(cols, rows);
+  const byCode = (code) => keys.filter((k) => keyCodes(k).includes(code));
+  assert.equal(byCode("Backquote").length, 1);
+  assert.equal(byCode("Space").length, ff === "Alice / Split" ? 2 : 1);
+  for (const space of byCode("Space")) assert.equal(keySoundKind(space), "space");
+  assert.equal(keySoundKind(byCode("KeyA")[0]), "alpha");
+  assert.equal(keySoundKind(byCode("Enter")[0]), "mod");
   assert.equal(byId.size, keys.length, "Duplicate key id");
   assert.equal(byId.has("knob"), knob && ff === "75%");
   const enter = byId.get("enter");
@@ -71,4 +105,4 @@ for (const ff of FORM_FACTORS) {
     if (ff === "75%") checkLayout(ff, iso, true);
   }
 }
-console.log("Geometry, legends and navigation OK");
+console.log("Geometry, legends, navigation, key sounds and 3D framing OK");

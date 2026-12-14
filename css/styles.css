@@ -415,6 +415,102 @@ label,
   filter: brightness(0.94);
 }
 
+/* 3D Interactive Preview */
+.keyboard-3d-wrap {
+  width: 100%;
+}
+
+.kb3d-viewport {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  height: 360px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #fffdf9 0%, #f6ede6 100%);
+}
+
+.kb3d-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.kb3d-canvas:focus-visible {
+  outline-offset: -4px;
+}
+
+.kb3d-canvas:active {
+  cursor: grabbing;
+}
+
+.kb3d-controls {
+  padding: 0 10px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kb3d-hint {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.kb3d-presets {
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+  pointer-events: auto;
+}
+
+.kb3d-preset {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-weight: 700;
+  font-size: 0.74rem;
+  padding: 5px 10px;
+  min-height: 34px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.kb3d-preset[aria-pressed="true"] {
+  background: var(--pine);
+  color: #fff;
+}
+
+.kb3d-loading,
+.kb3d-fallback {
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--ink-soft);
+  font-weight: 600;
+  padding: 20px;
+}
+
 /* Photo Moodboard inside Stage */
 .moodboard-wrap {
   width: 100%;
@@ -1526,7 +1622,7 @@ img.summary-thumb.is-broken {
   .stage-controls-left {
     display: contents;
   }
-  .segmented:first-child {
+  .stage-controls-left .segmented:first-child {
     width: 100%;
   }
   .segmented button {
@@ -1585,6 +1681,15 @@ img.summary-thumb.is-broken {
     min-height: 0;
     padding: 8px 4px;
     border-radius: 12px;
+  }
+  .kb3d-viewport {
+    height: 265px;
+  }
+  .kb3d-controls {
+    justify-content: center;
+  }
+  .kb3d-hint {
+    display: none;
   }
   .typing-bar {
     gap: 6px;
@@ -1684,6 +1789,19 @@ img.summary-thumb.is-broken {
   }
 }
 
+
+@media (max-width: 480px) {
+  .stage-controls-left .segmented:last-child {
+    flex: 1;
+  }
+  .stage-controls-left [data-stage-mode] {
+    padding-inline: 5px;
+  }
+  .stage-controls-right #muteSoundBtn {
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+}
 
 @media (max-width: 380px) {
   .segmented button { padding-inline: 7px; }

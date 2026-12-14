@@ -195,8 +195,9 @@
               <button type="button" data-layout-mode="ISO-IT" aria-pressed="false">ISO-IT (Italian)</button>
             </div>
             <div class="segmented" role="group" aria-label="Preview mode">
-              <button type="button" data-stage-mode="keyboard" class="is-active" aria-pressed="true">⌨️ 2D Preview</button>
-              <button type="button" data-stage-mode="moodboard" aria-pressed="false">🖼️ Photos</button>
+              <button type="button" data-stage-mode="keyboard" aria-controls="keyboardCanvasWrap" class="is-active" aria-pressed="true">⌨️ 2D</button>
+              <button type="button" data-stage-mode="3d" aria-controls="keyboard3dWrap" aria-pressed="false">🧊 3D</button>
+              <button type="button" data-stage-mode="moodboard" aria-controls="moodboardWrap" aria-pressed="false">🖼️ Photos</button>
             </div>
           </div>
 
@@ -209,6 +210,25 @@
 
         <div class="keyboard-stage-body">
           <div id="keyboardCanvasWrap" class="keyboard-canvas-wrap"></div>
+          <div id="keyboard3dWrap" class="keyboard-3d-wrap" hidden>
+            <div class="kb3d-loading" role="status">Loading interactive 3D preview…</div>
+            <div class="kb3d-fallback" hidden>
+              <p role="status">3D is unavailable on this device or connection right now.</p>
+              <button type="button" class="btn-secondary" id="kb3dRetryBtn">Retry 3D</button>
+              <button type="button" class="btn-secondary" id="kb3dFallbackBtn">Switch to 2D</button>
+            </div>
+            <div class="kb3d-viewport" hidden>
+              <div class="kb3d-controls" role="group" aria-label="3D camera view">
+                <span class="kb3d-hint">Drag to rotate · Scroll to zoom · Tap keys</span>
+                <div class="kb3d-presets">
+                  <button type="button" class="kb3d-preset" data-preset="angle">Angle</button>
+                  <button type="button" class="kb3d-preset" data-preset="front">Front</button>
+                  <button type="button" class="kb3d-preset" data-preset="side">Side</button>
+                  <button type="button" class="kb3d-preset" data-preset="top">Top</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div id="moodboardWrap" class="moodboard-wrap" hidden></div>
         </div>
 
