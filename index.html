@@ -45,7 +45,7 @@
             <h1 id="headerTitle">Build Your Dream Keyboard</h1>
           </div>
           <p id="headerSubtitle" lang="it">
-            Buon Natale, Patatina — scegli ogni dettaglio, prova il suono dei tasti e mandami la tua creazione.
+            Buon Natale, Patatina. Scegli i pezzi che ti piacciono e mandami la lista su WhatsApp.
           </p>
         </div>
 
@@ -151,6 +151,7 @@
             <span class="catalog-pill" id="catalogBadge">Loading EU catalog…</span>
             <button class="btn-ghost-light" id="inspireBtn" type="button">✨ Inspire Me</button>
             <button class="btn-ghost-light" id="openGiftNoteBtn" type="button">💌 Gift Note</button>
+            <button class="btn-ghost-light btn-reset-all" id="resetAllBtn" type="button" title="Reset everything and start over">↺ Reset</button>
           </div>
         </div>
       </div>
@@ -296,7 +297,7 @@
         <a class="preview-link" href="#preview" aria-label="Back to preview" title="Back to preview">↑ <span>Preview</span></a>
         <div class="dock-slots" id="buildDockSlots"></div>
         <button class="btn-finish" id="finishBuildBtn" type="button" disabled>
-          Pick parts to finish ✨
+          Pick parts to finish
         </button>
       </div>
     </aside>
@@ -351,24 +352,12 @@
           </svg>
         </div>
 
-        <h2 id="welcomeTitle" lang="it" tabindex="-1">Buon Natale! 🎄✨</h2>
-        <p class="modal-lead" id="welcomeMessage" lang="it"></p>
-        <div class="welcome-perks">
-          <div class="perk-box">
-            <strong>🇪🇺 EU shops &amp; YUNZII</strong>
-            Real parts from European shops &amp; YUNZII.
-          </div>
-          <div class="perk-box">
-            <strong>🐾 ANSI, ISO-IT &amp; Cute Sets</strong>
-            Find kits and keycaps for your layout.
-          </div>
-          <div class="perk-box">
-            <strong>🔊 Live 2D Preview &amp; Real Audio</strong>
-            Tap keys for real recorded switch samples, or open YouTube sound tests.
-          </div>
-        </div>
+        <h2 id="welcomeTitle" lang="it" tabindex="-1">Buon Natale, Piccolina</h2>
+        <p class="modal-lead modal-gift-note" id="welcomeMessage" lang="it">So che la parte più bella di una tastiera meccanica è scegliersi i pezzi e montarla, quindi non ho voluto comprarne una io al posto tuo.
+
+Qui trovi pezzi veri da negozi europei e da YUNZII, sia ANSI che ISO italiano. Puoi vederli in anteprima in 2D o 3D e sentire come suonano gli switch. Prenditi tutto il tempo che vuoi, e quando hai scelto mandami la lista su WhatsApp così ordino tutto.</p>
         <button class="btn-primary-full" id="startBuildingBtn" type="button">
-          Start Building ✨
+          Start building
         </button>
       </div>
     </div>
@@ -377,20 +366,20 @@
     <div class="modal-backdrop" id="finishModal" hidden role="dialog" aria-modal="true" aria-labelledby="finishModalTitle">
       <div class="modal-card">
         <button class="modal-close" id="closeFinishModalBtn" type="button" aria-label="Close">×</button>
-        <h2 id="finishModalTitle">Your Dream Keyboard is Ready! 🎁</h2>
+        <h2 id="finishModalTitle">Your build is ready</h2>
         <p class="modal-lead">
-          Look over your picks, add an optional note, then tap below to send your list on WhatsApp!
+          Check your picks, add a note if you want, and send the list on WhatsApp.
         </p>
 
         <p id="finishWarnings" class="compat-banner" hidden></p>
         <div class="summary-list" id="finishPartsList"></div>
 
-        <label class="note-label" for="personalNoteInput">Add a little note (optional)</label>
+        <label class="note-label" for="personalNoteInput">Note (optional)</label>
         <textarea
           id="personalNoteInput" lang="it"
           class="note-textarea"
           maxlength="300"
-          placeholder="es. Mi sono innamorata di questi keycap! ❤️"
+          placeholder="es. Questi keycap mi piacciono un sacco!"
         ></textarea>
 
         <div class="note-label" id="previewLabel">WhatsApp message preview</div>
@@ -406,7 +395,7 @@
             target="_blank"
             rel="noopener noreferrer"
           >
-            💬 Send My Build on WhatsApp
+            💬 Send on WhatsApp
           </a>
 
           <div class="modal-secondary-actions">

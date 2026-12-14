@@ -33,15 +33,15 @@ const NOTE_MAX_CHARS = 300;
 
 const DEFAULT_CONFIG = {
   appTitle: "Build Your Dream Keyboard",
-  subtitle: "Buon Natale, Patatina — scegli ogni dettaglio, prova il suono dei tasti e mandami la tua creazione.",
+  subtitle: "Buon Natale, Patatina. Scegli i pezzi che ti piacciono e mandami la lista su WhatsApp.",
   recipientName: "",
-  welcomeTitle: "Buon Natale! 🎄✨",
+  welcomeTitle: "Buon Natale, Piccolina",
   welcomeMessage:
-    "Questo laboratorio è tutto per te, Piccolina! Scegli la base, gli switch e i keycap che ti piacciono, abbina i colori e prova il suono dei tasti. Quando la tua tastiera ti fa sorridere, mandamela su WhatsApp. La costruiamo insieme!",
+    "So che la parte più bella di una tastiera meccanica è scegliersi i pezzi e montarla, quindi non ho voluto comprarne una io al posto tuo.\n\nQui trovi pezzi veri da negozi europei e da YUNZII, sia ANSI che ISO italiano. Puoi vederli in anteprima in 2D o 3D e sentire come suonano gli switch. Prenditi tutto il tempo che vuoi, e quando hai scelto mandami la lista su WhatsApp così ordino tutto.",
   defaultLayout: "ANSI",
   whatsappPhone: "",
-  whatsappHeader: "🎄✨ La mia tastiera meccanica dei sogni! ✨⌨️",
-  whatsappFooter: "Pronta a costruirla insieme! 🎁🐾 — la tua Micetta",
+  whatsappHeader: "Ecco i pezzi che ho scelto per la mia tastiera:",
+  whatsappFooter: "Non vedo l'ora di montarla insieme! ❤️\nLa tua Micetta",
 };
 
 const COUNTRY_FLAG = {
@@ -511,7 +511,7 @@ function buildWhatsAppMessage(mode = "full") {
     const title = mode === "minimal" ? shorten(item.title) : item.title;
     const option = optionText(variantLabel);
     if (mode === "full") {
-      lines.push(`${slotEmoji[slot]} ${WHATSAPP_SLOT_LABELS[slot]}: ${title}${option ? ` — Opzione: ${option}` : ""}`);
+      lines.push(`${slotEmoji[slot]} ${WHATSAPP_SLOT_LABELS[slot]}: ${title}${option ? ` (${option})` : ""}`);
       lines.push(`   Negozio: ${item.vendor} (${item.country})`);
       lines.push(`   Link: ${item.url}`);
       lines.push("");
@@ -524,7 +524,7 @@ function buildWhatsAppMessage(mode = "full") {
 
   const note = appState.customNote.trim();
   if (note) {
-    lines.push(`💌 Nota: "${note}"`);
+    lines.push(`Nota: ${note}`);
     lines.push("");
   }
 
@@ -816,10 +816,10 @@ function renderBuildDock() {
   const doneBtn = document.getElementById("finishBuildBtn");
   const progressText =
     pickedCount === 0
-      ? "Pick parts to finish ✨"
+      ? "Pick parts to finish"
       : corePicked === 3
-        ? `I'm Done! Send Build (${pickedCount} parts) 🎁`
-        : `I'm Done (${pickedCount} picked) 🎁`;
+        ? `I'm done · Send build (${pickedCount} parts)`
+        : `I'm done (${pickedCount} picked)`;
   doneBtn.textContent = progressText;
   doneBtn.disabled = pickedCount === 0;
 }
@@ -1546,6 +1546,87 @@ async function init() {
       b.setAttribute("aria-pressed", String(on));
     });
   syncStageButtons();
+
+  // Full first-run reset: clears saved build, filters, audio, 3D scene, URL hash, and reopens welcome note
+  const resetEverything = () => {
+    const ok = window.confirm("Reset everything and start over like the first visit?");
+    if (!ok) return;
+
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem("dream_keeb_christmas_v1");
+    } catch {
+      // ignore storage errors
+    }
+    try {
+      sessionStorage.removeItem(WELCOME_SEEN_KEY);
+      sessionStorage.removeItem("keeb_welcome_seen");
+    } catch {
+      // ignore storage errors
+    }
+    if (window.location.hash) {
+      try {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch {
+        // ignore history errors
+      }
+    }
+
+    sound.stopDemo();
+    const muteBtnEl = document.getElementById("muteSoundBtn");
+    if (window.AudioContext || window.webkitAudioContext) {
+      sound.muted = false;
+      muteBtnEl.textContent = "🔊 Sound On";
+      muteBtnEl.setAttribute("aria-pressed", "true");
+    }
+
+    latest3dBuild = null;
+    if (!loading3d) {
+      preview3d?.dispose();
+      preview3d = null;
+    }
+
+    appState.activeStep = "board";
+    appState.activeExtraTab = "deskmat";
+    appState.stageMode = "keyboard";
+    appState.layoutMode = LAYOUTS.includes(appState.config.defaultLayout) ? appState.config.defaultLayout : "ANSI";
+    appState.strictCompat = true;
+    appState.searchQuery = "";
+    appState.vendorFilter = "all";
+    Object.keys(appState.filters).forEach((k) => (appState.filters[k] = "all"));
+    appState.pageLimit = PAGE_SIZE;
+    for (const slot of SLOT_IDS) appState.selection[slot] = null;
+    appState.customNote = "";
+    appState.cardVariant.clear();
+
+    const kbWrap = document.getElementById("keyboardCanvasWrap");
+    kbWrap.classList.remove("is-zoomed");
+    kbWrap.scrollLeft = 0;
+    const zoomBtn = document.getElementById("zoomKeysBtn");
+    zoomBtn.setAttribute("aria-pressed", "false");
+    zoomBtn.textContent = "Zoom keys";
+
+    document.getElementById("typingTestInput").value = "";
+    document.getElementById("searchInput").value = "";
+    vendorSelect.value = "all";
+    document.getElementById("compatToggle").checked = true;
+    document.getElementById("personalNoteInput").value = "";
+    document.getElementById("manualCopy").hidden = true;
+
+    const finishModal = document.getElementById("finishModal");
+    if (finishModal && !finishModal.hidden) closeModal("finishModal");
+
+    syncLayoutButtons();
+    syncStageButtons();
+    renderAll();
+
+    for (const id of ["stepTabs", "buildDockSlots", "stageMetaBadges"]) {
+      const el = document.getElementById(id);
+      if (el) el.scrollLeft = 0;
+    }
+    window.scrollTo(0, 0);
+    openModal("welcomeModal");
+  };
   document.querySelectorAll("[data-stage-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
       appState.stageMode = btn.dataset.stageMode;
@@ -1657,8 +1738,9 @@ async function init() {
     }
   });
 
-  // Surprise / Inspire me button
+  // Surprise / Inspire me & Full Reset buttons
   document.getElementById("inspireBtn").addEventListener("click", applySurpriseBuild);
+  document.getElementById("resetAllBtn").addEventListener("click", resetEverything);
 
   // Welcome modal
   document.getElementById("startBuildingBtn").addEventListener("click", () => closeModal("welcomeModal"));

@@ -229,6 +229,16 @@ label,
   transform: translateY(-1px);
 }
 
+.btn-reset-all {
+  color: #6b4652;
+  white-space: nowrap;
+}
+
+.btn-reset-all:hover {
+  background: #fff5f7;
+  color: var(--berry);
+}
+
 /* Main Layout */
 .app-shell {
   max-width: 1280px;
@@ -1340,6 +1350,15 @@ img.summary-thumb.is-broken {
   color: var(--pine);
 }
 
+#welcomeModal .modal-card {
+  max-width: 520px;
+}
+
+#welcomeTitle {
+  padding-right: 0;
+  text-align: center;
+}
+
 #welcomeTitle:focus { outline: none; }
 
 .modal-lead {
@@ -1347,6 +1366,14 @@ img.summary-thumb.is-broken {
   color: var(--ink-soft);
   font-size: 0.96rem;
   line-height: 1.6;
+}
+
+.modal-gift-note {
+  white-space: pre-line;
+  color: var(--ink);
+  font-size: 0.97rem;
+  line-height: 1.65;
+  margin-bottom: 22px;
 }
 
 .modal-close {
@@ -1362,27 +1389,6 @@ img.summary-thumb.is-broken {
   font-size: 1.3rem;
   cursor: pointer;
   color: var(--ink-soft);
-}
-
-.welcome-perks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 10px;
-  margin-bottom: 22px;
-}
-
-.perk-box {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 11px 12px;
-  font-size: 0.84rem;
-}
-
-.perk-box strong {
-  display: block;
-  color: var(--pine);
-  margin-bottom: 2px;
 }
 
 .btn-primary-full {
@@ -1582,8 +1588,9 @@ img.summary-thumb.is-broken {
   }
   .header-actions {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr auto;
     width: 100%;
+    gap: 6px;
   }
   .header-right {
     position: relative;
@@ -1596,9 +1603,10 @@ img.summary-thumb.is-broken {
     padding: 3px 6px;
   }
   .btn-ghost-light {
-    font-size: 0.78rem;
-    padding: 6px 11px;
+    font-size: 0.77rem;
+    padding: 6px 10px;
     min-height: 36px;
+    white-space: nowrap;
   }
   .app-shell {
     padding: 32px 12px calc(142px + env(safe-area-inset-bottom, 0px));
@@ -1761,17 +1769,14 @@ img.summary-thumb.is-broken {
   .mood-card.is-empty {
     min-height: 80px;
   }
-  .welcome-perks {
-    gap: 6px;
+  .modal-lead {
+    line-height: 1.5;
     margin-bottom: 14px;
   }
-  .perk-box {
-    padding: 7px 10px;
-    line-height: 1.35;
-  }
-  .modal-lead {
-    line-height: 1.45;
-    margin-bottom: 12px;
+  .modal-gift-note {
+    font-size: 0.93rem;
+    line-height: 1.58;
+    margin-bottom: 18px;
   }
   .summary-row {
     gap: 8px;
@@ -1804,6 +1809,7 @@ img.summary-thumb.is-broken {
 }
 
 @media (max-width: 380px) {
+  .btn-ghost-light { padding: 6px 8px; font-size: 0.73rem; }
   .segmented button { padding-inline: 7px; }
   .mascot-scene { width: 142px; }
   .btn-whatsapp { padding: 10px; font-size: 0.92rem; }

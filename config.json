@@ -1,12 +1,12 @@
 {
   "appTitle": "Build Your Dream Keyboard",
-  "subtitle": "Buon Natale, Patatina — scegli ogni dettaglio, prova il suono dei tasti e mandami la tua creazione.",
+  "subtitle": "Buon Natale, Patatina. Scegli i pezzi che ti piacciono e mandami la lista su WhatsApp.",
   "recipientName": "",
   "senderLabel": "me",
-  "welcomeTitle": "Buon Natale! 🎄✨",
-  "welcomeMessage": "Questo laboratorio è tutto per te, Piccolina! Scegli la base, gli switch e i keycap che ti piacciono, abbina i colori e prova il suono dei tasti. Quando la tua tastiera ti fa sorridere, mandamela su WhatsApp. La costruiamo insieme!",
+  "welcomeTitle": "Buon Natale, Piccolina",
+  "welcomeMessage": "So che la parte più bella di una tastiera meccanica è scegliersi i pezzi e montarla, quindi non ho voluto comprarne una io al posto tuo.\n\nQui trovi pezzi veri da negozi europei e da YUNZII, sia ANSI che ISO italiano. Puoi vederli in anteprima in 2D o 3D e sentire come suonano gli switch. Prenditi tutto il tempo che vuoi, e quando hai scelto mandami la lista su WhatsApp così ordino tutto.",
   "defaultLayout": "ANSI",
   "whatsappPhone": "",
-  "whatsappHeader": "🎄✨ La mia tastiera meccanica dei sogni! ✨⌨️",
-  "whatsappFooter": "Pronta a costruirla insieme! 🎁🐾 — la tua Micetta"
+  "whatsappHeader": "Ecco i pezzi che ho scelto per la mia tastiera:",
+  "whatsappFooter": "Non vedo l'ora di montarla insieme! ❤️\nLa tua Micetta"
 }
