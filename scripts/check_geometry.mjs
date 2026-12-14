@@ -1,7 +1,7 @@
 // Run with Node from the repo root. No DOM or package installation needed.
 import assert from "node:assert/strict";
 import { buildLayoutGeometry, keyCodes, keySoundKind, neighborIndex } from "../js/keyboard-preview.js";
-import { CAMERA_PRESETS, fitDistance } from "../js/keyboard-preview-3d.js";
+import { CAMERA_PRESETS, fitDistance, resolveBoardArchetype } from "../js/keyboard-preview-3d.js";
 
 const FORM_FACTORS = ["60%", "65%", "75%", "TKL (80%)", "Full / 96%", "Alice / Split"];
 const EPSILON = 0.001;
@@ -105,4 +105,15 @@ for (const ff of FORM_FACTORS) {
     if (ff === "75%") checkLayout(ff, iso, true);
   }
 }
-console.log("Geometry, legends, navigation, key sounds and 3D framing OK");
+// Verify tailored 3D board archetype classification
+assert.equal(resolveBoardArchetype({ title: "YUNZII C75 Cake Meow Wireless Mechanical Keyboard" }), "cat_ears");
+assert.equal(resolveBoardArchetype({ title: "YUNZII C68 Hi-Fi Mechanical Keyboard" }), "cat_top");
+assert.equal(resolveBoardArchetype({ title: "YUNZII X71 Transparent Wireless Gasket Mechanical Keyboard", translucent: true }), "sandwich_ice");
+assert.equal(resolveBoardArchetype({ title: "YUNZII QL75 Retro Typewriter QMK/VIA Mechanical Keyboard" }), "typewriter");
+assert.equal(resolveBoardArchetype({ title: "YUNZII AL80 QMK/VIA Aluminum LCD Mechanical Keyboard" }), "lcd_wedge");
+assert.equal(resolveBoardArchetype({ title: "Praxis IM", form_factor: "Alice / Split", translucent: true }), "alice_ergo");
+assert.equal(resolveBoardArchetype({ title: "YUNZII B87 Matcha Heart QMK/VIA Custom Mechanical Keyboard" }), "gasket_heart");
+assert.equal(resolveBoardArchetype({ title: "Keychron K3 Pro", profile_height: "low" }), "low_slim");
+assert.equal(resolveBoardArchetype(null), "high_wedge");
+
+console.log("Geometry, legends, navigation, key sounds, 3D archetypes and 3D framing OK");
