@@ -16,12 +16,14 @@
     <link rel="stylesheet" href="./css/styles.css" />
   </head>
   <body>
+    <a class="skip-link" href="#catalogSection">Skip to parts</a>
+
     <header class="site-header">
       <div class="header-inner">
         <div class="brand-block">
           <div class="brand-title-row">
             <!-- Flat stylized black kitty with huge emerald green eyes -->
-            <svg class="brand-kitty" viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+            <svg class="brand-kitty" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true">
               <path d="M12 28 L16 10 L29 21 Z" fill="#232028" />
               <path d="M52 28 L48 10 L35 21 Z" fill="#232028" />
               <path d="M15.5 24 L18 14.5 L25.5 20.5 Z" fill="#F5A7B8" />
@@ -42,262 +44,362 @@
               <line x1="57" y1="40" x2="49" y2="41" stroke="#3E3947" stroke-width="1.4" stroke-linecap="round" />
               <line x1="57" y1="44.5" x2="49" y2="44" stroke="#3E3947" stroke-width="1.4" stroke-linecap="round" />
             </svg>
-            <h1 id="headerTitle">Build Your Dream Keyboard</h1>
+            <div class="brand-copy">
+              <h1 id="headerTitle">Build Your Dream Keyboard</h1>
+              <p id="headerSubtitle" lang="it">
+                Buon Natale, Patatina. Scegli i pezzi che ti piacciono e mandami la lista su WhatsApp.
+              </p>
+            </div>
           </div>
-          <p id="headerSubtitle" lang="it">
-            Buon Natale, Patatina. Scegli i pezzi che ti piacciono e mandami la lista su WhatsApp.
-          </p>
         </div>
 
         <div class="header-right">
-          <!-- Cute flat stylized friends: Dachshund (bassotto) + Cream/Ginger Kitty + Lilac Kitty -->
-          <div class="header-mascots" aria-hidden="true">
-            <svg class="mascot-scene" viewBox="0 0 260 66" width="248" height="62">
-              <!-- Ground soft pill shadow -->
-              <ellipse cx="70" cy="59" rx="52" ry="4" fill="#E3C7C2" opacity="0.45" />
-              <ellipse cx="164" cy="59" rx="22" ry="4" fill="#E3C7C2" opacity="0.45" />
-              <ellipse cx="222" cy="59" rx="22" ry="4" fill="#E3C7C2" opacity="0.45" />
-
-              <!-- Flat stylized Dachshund (Bassotto) -->
-              <g class="mascot-dachshund">
-                <!-- Wagging tail -->
-                <path class="wag-tail" d="M26 39 Q16 32 18 22" fill="none" stroke="#7A4428" stroke-width="5.5" stroke-linecap="round" />
-                <!-- Back & front stubby paws -->
-                <rect x="33" y="45" width="9" height="13" rx="4.5" fill="#63351D" />
-                <rect x="44" y="46" width="9" height="12" rx="4.5" fill="#C9885B" />
-                <rect x="78" y="45" width="9" height="13" rx="4.5" fill="#63351D" />
-                <rect x="89" y="46" width="9" height="12" rx="4.5" fill="#C9885B" />
-                <!-- Long iconic sausage body -->
-                <rect x="24" y="31" width="76" height="20" rx="10" fill="#7A4428" />
-                <!-- Warm tan chest patch -->
-                <ellipse cx="95" cy="43" rx="8" ry="7" fill="#C9885B" />
-                <!-- Festive cozy scarf -->
-                <rect x="88" y="29" width="13" height="7" rx="3.5" fill="#D95D6F" />
-                <circle cx="98" cy="37" r="2.8" fill="#F6C85F" />
-                <!-- Head & long cute snout -->
-                <circle cx="101" cy="24" r="12" fill="#7A4428" />
-                <ellipse cx="115" cy="27" rx="10" ry="7" fill="#7A4428" />
-                <ellipse cx="115" cy="29" rx="7" ry="4.5" fill="#C9885B" />
-                <!-- Shiny dark nose -->
-                <ellipse cx="123.5" cy="25.5" rx="3.4" ry="2.7" fill="#231D20" />
-                <circle cx="122.4" cy="24.5" r="0.9" fill="#FFFFFF" opacity="0.85" />
-                <!-- Floppy long dachshund ear -->
-                <path d="M93 21 Q87 34 94 40 Q100 41 101 31 Q101 23 96 20 Z" fill="#5D311A" />
-                <!-- Cute eyebrow & big shiny eye -->
-                <ellipse cx="107" cy="18.2" rx="2.6" ry="1.3" fill="#C9885B" />
-                <circle cx="107" cy="22.5" r="3.4" fill="#231D20" />
-                <circle cx="105.9" cy="21.4" r="1.2" fill="#FFFFFF" />
-                <!-- Rosy cheek & little smile -->
-                <ellipse cx="112" cy="28" rx="2.5" ry="1.5" fill="#F5A6B4" opacity="0.7" />
-              </g>
-
-              <!-- Flat stylized Cream & Peach Calico Kitty with huge sky-blue eyes -->
-              <g class="mascot-calico" transform="translate(138, 12)">
-                <path d="M40 42 Q50 38 48 26" fill="none" stroke="#F0A57B" stroke-width="5" stroke-linecap="round" />
-                <ellipse cx="26" cy="36" rx="16" ry="12" fill="#FDE9D2" />
-                <!-- Calico back patch -->
-                <ellipse cx="34" cy="33" rx="7" ry="6" fill="#F0A57B" />
-                <!-- Head + ears -->
-                <path d="M11 22 L13 6 L24 16 Z" fill="#F0A57B" />
-                <path d="M41 22 L39 6 L28 16 Z" fill="#FDE9D2" />
-                <path d="M13.5 19 L14.8 10.5 L21 16 Z" fill="#F9B8C4" />
-                <path d="M38.5 19 L37.2 10.5 L31 16 Z" fill="#F9B8C4" />
-                <ellipse cx="26" cy="24" rx="16.5" ry="13.5" fill="#FDE9D2" />
-                <!-- Cute forehead ginger patch -->
-                <path d="M12 19 Q17 11 25 11 Q23 19 15 22 Z" fill="#F0A57B" />
-                <!-- Huge sky-blue eyes -->
-                <circle cx="19.5" cy="23.5" r="5.3" fill="#60A5FA" />
-                <circle cx="32.5" cy="23.5" r="5.3" fill="#60A5FA" />
-                <circle cx="19.8" cy="23.5" r="2.9" fill="#1E1B24" />
-                <circle cx="32.2" cy="23.5" r="2.9" fill="#1E1B24" />
-                <circle cx="18.2" cy="21.8" r="1.5" fill="#FFFFFF" />
-                <circle cx="30.8" cy="21.8" r="1.5" fill="#FFFFFF" />
-                <!-- Cheeks & pink nose -->
-                <ellipse cx="13.5" cy="28" rx="2.6" ry="1.5" fill="#F7A8B8" opacity="0.7" />
-                <ellipse cx="38.5" cy="28" rx="2.6" ry="1.5" fill="#F7A8B8" opacity="0.7" />
-                <polygon points="26,29.3 24.2,27.3 27.8,27.3" fill="#EC8B9E" />
-                <!-- Tiny front paws -->
-                <ellipse cx="20" cy="46" rx="4.5" ry="3" fill="#FFFFFF" />
-                <ellipse cx="32" cy="46" rx="4.5" ry="3" fill="#FFFFFF" />
-              </g>
-
-              <!-- Flat stylized Tuxedo-Lilac Kitty with huge golden-amber eyes -->
-              <g class="mascot-tuxedo" transform="translate(196, 13)">
-                <path d="M38 41 Q48 36 46 25" fill="none" stroke="#4D465E" stroke-width="5" stroke-linecap="round" />
-                <ellipse cx="26" cy="36" rx="15.5" ry="11.5" fill="#4D465E" />
-                <ellipse cx="26" cy="40" rx="8.5" ry="7" fill="#FFFFFF" />
-                <!-- Head + ears -->
-                <path d="M11 21 L13 5 L24 15 Z" fill="#4D465E" />
-                <path d="M41 21 L39 5 L28 15 Z" fill="#4D465E" />
-                <path d="M13.5 18 L14.8 9.5 L21 15 Z" fill="#F5B2C2" />
-                <path d="M38.5 18 L37.2 9.5 L31 15 Z" fill="#F5B2C2" />
-                <ellipse cx="26" cy="23.5" rx="16" ry="13" fill="#4D465E" />
-                <ellipse cx="26" cy="29.5" rx="9" ry="5.5" fill="#FFFFFF" />
-                <!-- Huge warm amber eyes -->
-                <circle cx="19.5" cy="22.5" r="5.3" fill="#FBBF24" />
-                <circle cx="32.5" cy="22.5" r="5.3" fill="#FBBF24" />
-                <circle cx="19.8" cy="22.5" r="2.9" fill="#1C1922" />
-                <circle cx="32.2" cy="22.5" r="2.9" fill="#1C1922" />
-                <circle cx="18.2" cy="20.8" r="1.5" fill="#FFFFFF" />
-                <circle cx="30.8" cy="20.8" r="1.5" fill="#FFFFFF" />
-                <polygon points="26,28.8 24.2,26.8 27.8,26.8" fill="#F39BB0" />
-                <ellipse cx="20" cy="45.5" rx="4.2" ry="2.8" fill="#FFFFFF" />
-                <ellipse cx="32" cy="45.5" rx="4.2" ry="2.8" fill="#FFFFFF" />
-              </g>
-            </svg>
-          </div>
+          <!-- Cute flat stylized Dachshund & kitty friends -->
+          <svg class="header-dachshund" viewBox="0 0 182 54" width="146" height="43" aria-hidden="true">
+            <ellipse cx="58" cy="49" rx="44" ry="3.2" fill="#E3C7C2" opacity="0.45" />
+            <ellipse cx="144" cy="49" rx="19" ry="3.2" fill="#E3C7C2" opacity="0.45" />
+            <!-- Dachshund -->
+            <g transform="translate(0, -4)">
+              <path class="wag-tail" d="M20 35 Q11 28 13 19" fill="none" stroke="#7A4428" stroke-width="5" stroke-linecap="round" />
+              <rect x="26" y="40" width="8" height="12" rx="4" fill="#63351D" />
+              <rect x="36" y="41" width="8" height="11" rx="4" fill="#C9885B" />
+              <rect x="66" y="40" width="8" height="12" rx="4" fill="#63351D" />
+              <rect x="76" y="41" width="8" height="11" rx="4" fill="#C9885B" />
+              <rect x="18" y="27" width="68" height="18" rx="9" fill="#7A4428" />
+              <ellipse cx="82" cy="38" rx="7" ry="6" fill="#C9885B" />
+              <rect x="76" y="25" width="12" height="6.5" rx="3.2" fill="#D95D6F" />
+              <circle cx="85" cy="33" r="2.5" fill="#F6C85F" />
+              <circle cx="88" cy="21" r="11" fill="#7A4428" />
+              <ellipse cx="100" cy="24" rx="9" ry="6.2" fill="#7A4428" />
+              <ellipse cx="100" cy="25.5" rx="6.2" ry="4" fill="#C9885B" />
+              <ellipse cx="107.5" cy="22.5" rx="3" ry="2.4" fill="#231D20" />
+              <circle cx="106.5" cy="21.6" r="0.85" fill="#FFFFFF" opacity="0.85" />
+              <path d="M80 18 Q75 30 81 36 Q87 37 88 27 Q88 20 83 17 Z" fill="#5D311A" />
+              <ellipse cx="93" cy="15.5" rx="2.3" ry="1.1" fill="#C9885B" />
+              <circle cx="93" cy="19.5" r="3" fill="#231D20" />
+              <circle cx="92" cy="18.5" r="1.1" fill="#FFFFFF" />
+              <ellipse cx="97.5" cy="24.8" rx="2.2" ry="1.3" fill="#F5A6B4" opacity="0.7" />
+            </g>
+            <!-- Cream & peach calico kitty -->
+            <g transform="translate(120, 4)">
+              <path d="M36 37 Q44 33 42 22" fill="none" stroke="#F0A57B" stroke-width="4.5" stroke-linecap="round" />
+              <ellipse cx="23" cy="32" rx="14" ry="10.5" fill="#FDE9D2" />
+              <ellipse cx="30" cy="29" rx="6" ry="5" fill="#F0A57B" />
+              <path d="M10 19 L12 5 L21 14 Z" fill="#F0A57B" />
+              <path d="M36 19 L34 5 L25 14 Z" fill="#FDE9D2" />
+              <path d="M12.2 16.5 L13.4 9 L19 14 Z" fill="#F9B8C4" />
+              <path d="M33.8 16.5 L32.6 9 L27 14 Z" fill="#F9B8C4" />
+              <ellipse cx="23" cy="21" rx="14.5" ry="12" fill="#FDE9D2" />
+              <path d="M11 16.5 Q15 9.5 22 9.5 Q20 16.5 13 19 Z" fill="#F0A57B" />
+              <circle cx="17.2" cy="20.5" r="4.6" fill="#60A5FA" />
+              <circle cx="28.8" cy="20.5" r="4.6" fill="#60A5FA" />
+              <circle cx="17.5" cy="20.5" r="2.5" fill="#1E1B24" />
+              <circle cx="28.5" cy="20.5" r="2.5" fill="#1E1B24" />
+              <circle cx="16.1" cy="19.1" r="1.3" fill="#FFFFFF" />
+              <circle cx="27.3" cy="19.1" r="1.3" fill="#FFFFFF" />
+              <polygon points="23,25.8 21.4,24 24.6,24" fill="#EC8B9E" />
+              <ellipse cx="18" cy="40.5" rx="3.8" ry="2.5" fill="#FFFFFF" />
+              <ellipse cx="28" cy="40.5" rx="3.8" ry="2.5" fill="#FFFFFF" />
+            </g>
+          </svg>
 
           <div class="header-actions">
-            <span class="catalog-pill" id="catalogBadge">Loading EU catalog…</span>
-            <button class="btn-ghost-light" id="inspireBtn" type="button">✨ Inspire Me</button>
-            <button class="btn-ghost-light" id="openGiftNoteBtn" type="button">💌 Gift Note</button>
-            <button class="btn-ghost-light btn-reset-all" id="resetAllBtn" type="button" title="Reset everything and start over">↺ Reset</button>
+            <button class="btn-ghost-light" id="inspireBtn" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+                <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z" />
+              </svg>
+              <span>Inspire Me</span>
+            </button>
+
+            <div class="menu-wrap">
+              <button
+                class="btn-ghost-light btn-icon-only"
+                id="headerMenuBtn"
+                type="button"
+                aria-label="More options"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="headerMenu"
+              >
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none" />
+                  <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none" />
+                  <circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none" />
+                </svg>
+              </button>
+              <div class="header-menu" id="headerMenu" role="menu" hidden>
+                <button class="menu-item" id="openGiftNoteBtn" type="button" role="menuitem">
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                    <path d="M4 7l8 6 8-6" />
+                  </svg>
+                  <span>Gift note</span>
+                </button>
+                <button class="menu-item is-danger" id="resetAllBtn" type="button" role="menuitem">
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                  <span>Reset everything</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </header>
 
+    <!-- Mobile Sticky Mini-Preview Bar (appears when full stage scrolls out of view) -->
+    <div class="mobile-mini-stage" id="mobileMiniStage" hidden>
+      <div class="mini-stage-inner">
+        <div class="mini-swatches" id="miniStageSwatches" aria-hidden="true"></div>
+        <div class="mini-stage-text">
+          <strong id="miniStageTitle">Your keyboard</strong>
+          <small id="miniStageMeta">75% · US English (ANSI)</small>
+        </div>
+        <button type="button" class="btn-mini-expand" id="miniStageExpandBtn">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 19V5" />
+            <path d="M6 11l6-6 6 6" />
+          </svg>
+          <span>Preview</span>
+        </button>
+      </div>
+    </div>
+
     <main class="app-shell">
-      <!-- Live Interactive Keyboard Preview Stage -->
-      <section class="stage-card" id="preview" tabindex="-1" aria-label="Live keyboard preview">
-        <!-- Peeking flat stylized black kitty with huge emerald green eyes -->
-        <svg class="peeking-black-kitty" viewBox="0 0 110 58" width="96" height="50" aria-hidden="true">
-          <!-- Pointy ears -->
-          <path d="M22 36 L26 8 L44 24 Z" fill="#211E26" />
-          <path d="M88 36 L84 8 L66 24 Z" fill="#211E26" />
-          <path d="M27 30 L29.5 14 L40 23.5 Z" fill="#F5A7B8" />
-          <path d="M83 30 L80.5 14 L70 23.5 Z" fill="#F5A7B8" />
-          <!-- Rounded peeking head -->
-          <path d="M18 52 C18 27 33 18 55 18 C77 18 92 27 92 52 Z" fill="#211E26" />
-          <!-- HUGE glowing emerald green eyes -->
-          <circle cx="40" cy="39" r="10.8" fill="#4ADE80" />
-          <circle cx="70" cy="39" r="10.8" fill="#4ADE80" />
-          <circle cx="41" cy="39" r="6" fill="#151319" />
-          <circle cx="69" cy="39" r="6" fill="#151319" />
-          <circle cx="37.2" cy="35.3" r="3" fill="#FFFFFF" />
-          <circle cx="65.8" cy="35.3" r="3" fill="#FFFFFF" />
-          <circle cx="43.5" cy="42.5" r="1.4" fill="#FFFFFF" opacity="0.85" />
-          <circle cx="72.5" cy="42.5" r="1.4" fill="#FFFFFF" opacity="0.85" />
-          <!-- Tiny pink nose -->
-          <polygon points="55,50 51.5,46.5 58.5,46.5" fill="#F7A1B5" />
-          <!-- Little paws gripping the card rim -->
-          <ellipse cx="26" cy="52" rx="10" ry="6" fill="#211E26" />
-          <ellipse cx="84" cy="52" rx="10" ry="6" fill="#211E26" />
-          <line x1="23" y1="50" x2="23" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
-          <line x1="28" y1="50" x2="28" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
-          <line x1="82" y1="50" x2="82" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
-          <line x1="87" y1="50" x2="87" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
-        </svg>
+      <div class="studio-layout">
+        <!-- Left Sticky Column (Desktop) / Top Stage (Mobile) -->
+        <div class="stage-column">
+          <section class="stage-card" id="preview" tabindex="-1" aria-label="Live keyboard preview">
+            <!-- Peeking flat stylized black kitty with huge emerald green eyes -->
+            <svg class="peeking-black-kitty" viewBox="0 0 110 58" width="88" height="46" aria-hidden="true">
+              <path d="M22 36 L26 8 L44 24 Z" fill="#211E26" />
+              <path d="M88 36 L84 8 L66 24 Z" fill="#211E26" />
+              <path d="M27 30 L29.5 14 L40 23.5 Z" fill="#F5A7B8" />
+              <path d="M83 30 L80.5 14 L70 23.5 Z" fill="#F5A7B8" />
+              <path d="M18 52 C18 27 33 18 55 18 C77 18 92 27 92 52 Z" fill="#211E26" />
+              <circle cx="40" cy="39" r="10.8" fill="#4ADE80" />
+              <circle cx="70" cy="39" r="10.8" fill="#4ADE80" />
+              <circle cx="41" cy="39" r="6" fill="#151319" />
+              <circle cx="69" cy="39" r="6" fill="#151319" />
+              <circle cx="37.2" cy="35.3" r="3" fill="#FFFFFF" />
+              <circle cx="65.8" cy="35.3" r="3" fill="#FFFFFF" />
+              <circle cx="43.5" cy="42.5" r="1.4" fill="#FFFFFF" opacity="0.85" />
+              <circle cx="72.5" cy="42.5" r="1.4" fill="#FFFFFF" opacity="0.85" />
+              <polygon points="55,50 51.5,46.5 58.5,46.5" fill="#F7A1B5" />
+              <ellipse cx="26" cy="52" rx="10" ry="6" fill="#211E26" />
+              <ellipse cx="84" cy="52" rx="10" ry="6" fill="#211E26" />
+              <line x1="23" y1="50" x2="23" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
+              <line x1="28" y1="50" x2="28" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
+              <line x1="82" y1="50" x2="82" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
+              <line x1="87" y1="50" x2="87" y2="56" stroke="#3D3847" stroke-width="1.3" stroke-linecap="round" />
+            </svg>
 
-        <div class="stage-top">
-          <div class="stage-controls-left">
-            <div class="segmented" role="group" aria-label="Keyboard layout">
-              <button type="button" data-layout-mode="ANSI" class="is-active" aria-pressed="true">ANSI (QWERTY)</button>
-              <button type="button" data-layout-mode="ISO-IT" aria-pressed="false">ISO-IT (Italian)</button>
-            </div>
-            <div class="segmented" role="group" aria-label="Preview mode">
-              <button type="button" data-stage-mode="keyboard" aria-controls="keyboardCanvasWrap" class="is-active" aria-pressed="true">⌨️ 2D</button>
-              <button type="button" data-stage-mode="3d" aria-controls="keyboard3dWrap" aria-pressed="false">🧊 3D</button>
-              <button type="button" data-stage-mode="moodboard" aria-controls="moodboardWrap" aria-pressed="false">🖼️ Photos</button>
-            </div>
-          </div>
+            <div class="stage-top">
+              <div class="segmented" role="group" aria-label="Preview mode">
+                <button type="button" data-stage-mode="keyboard" aria-controls="keyboardCanvasWrap" class="is-active" aria-pressed="true">
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+                    <path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8" />
+                  </svg>
+                  <span>2D</span>
+                </button>
+                <button type="button" data-stage-mode="3d" aria-controls="keyboard3dWrap" aria-pressed="false">
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+                    <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+                  </svg>
+                  <span>3D</span>
+                </button>
+                <button type="button" data-stage-mode="moodboard" aria-controls="moodboardWrap" aria-pressed="false">
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                    <circle cx="9" cy="10" r="1.5" />
+                    <path d="M21 16l-5-5-7 7" />
+                  </svg>
+                  <span>Photos</span>
+                </button>
+              </div>
 
-          <div class="stage-controls-right">
-            <button class="btn-secondary" id="muteSoundBtn" type="button" aria-label="Sound" aria-pressed="true">🔊 Sound On</button>
-          </div>
+              <div class="stage-controls-right">
+                <button class="btn-soft-icon" id="toggleTypingBtn" type="button" aria-expanded="false" aria-controls="typingBar" title="Type to test switches">
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h16M7 12h10M9 17h6" />
+                  </svg>
+                  <span>Type</span>
+                </button>
+                <button class="btn-soft-icon" id="muteSoundBtn" type="button" aria-label="Toggle switch sound" aria-pressed="true" title="Toggle sound">
+                  <svg class="ui-icon icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M11 5L6 9H3v6h3l5 4V5z" />
+                    <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                    <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+                  </svg>
+                  <svg class="ui-icon icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                    <path d="M11 5L6 9H3v6h3l5 4V5z" />
+                    <path d="M22 9l-6 6M16 9l6 6" />
+                  </svg>
+                  <span class="sound-btn-label">Sound</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="keyboard-stage-body">
+              <div id="keyboardCanvasWrap" class="keyboard-canvas-wrap"></div>
+              <div id="keyboard3dWrap" class="keyboard-3d-wrap" hidden>
+                <div class="kb3d-loading" role="status">Loading interactive 3D preview…</div>
+                <div class="kb3d-fallback" hidden>
+                  <p role="status">3D is unavailable on this device or connection right now.</p>
+                  <button type="button" class="btn-secondary" id="kb3dRetryBtn">Retry 3D</button>
+                  <button type="button" class="btn-secondary" id="kb3dFallbackBtn">Switch to 2D</button>
+                </div>
+                <div class="kb3d-viewport" hidden>
+                  <div class="kb3d-controls" role="group" aria-label="3D camera view">
+                    <span class="kb3d-hint">Drag to rotate · Scroll to zoom · Tap keys</span>
+                    <div class="kb3d-presets">
+                      <button type="button" class="kb3d-preset" data-preset="angle">Angle</button>
+                      <button type="button" class="kb3d-preset" data-preset="front">Front</button>
+                      <button type="button" class="kb3d-preset" data-preset="side">Side</button>
+                      <button type="button" class="kb3d-preset" data-preset="top">Top</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div id="moodboardWrap" class="moodboard-wrap" hidden></div>
+            </div>
+
+            <div class="stage-footer">
+              <div class="stage-caption" id="stageCaption">75% preview · Tap any key to hear it</div>
+              <button type="button" class="btn-text-subtle" id="zoomKeysBtn" aria-pressed="false" aria-controls="keyboardCanvasWrap">
+                Zoom keys
+              </button>
+            </div>
+
+            <div class="typing-bar" id="typingBar" hidden>
+              <input
+                type="text"
+                id="typingTestInput"
+                class="typing-input"
+                placeholder="Type here to hear your switches…"
+                aria-label="Typing test: type here to hear your switches"
+                autocomplete="off"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+              />
+            </div>
+
+            <div id="compatBanner" class="compat-banner" role="status" aria-live="polite" hidden></div>
+          </section>
+
+          <!-- Desktop Inline Build Summary Card (stays right under the sticky preview) -->
+          <section class="desktop-build-card" id="desktopBuildCard" aria-label="Your current build">
+            <div class="desktop-build-head">
+              <div>
+                <span class="build-eyebrow" id="desktopBuildCount">Your build · 0 of 3 core parts</span>
+                <p class="build-hint" id="desktopBuildHint">Pick a board, switches, and keycaps on the right.</p>
+              </div>
+              <button type="button" class="btn-text-subtle" id="desktopOpenSummaryBtn" hidden>Edit list</button>
+            </div>
+            <div class="desktop-build-picks" id="desktopBuildPicks" hidden></div>
+            <div class="desktop-build-actions">
+              <button type="button" class="btn-primary-action" id="desktopPrimaryActionBtn" disabled>
+                Choose a board to start
+              </button>
+            </div>
+          </section>
         </div>
 
-        <div class="stage-meta" id="stageMetaBadges"></div>
-
-        <div class="keyboard-stage-body">
-          <div id="keyboardCanvasWrap" class="keyboard-canvas-wrap"></div>
-          <div id="keyboard3dWrap" class="keyboard-3d-wrap" hidden>
-            <div class="kb3d-loading" role="status">Loading interactive 3D preview…</div>
-            <div class="kb3d-fallback" hidden>
-              <p role="status">3D is unavailable on this device or connection right now.</p>
-              <button type="button" class="btn-secondary" id="kb3dRetryBtn">Retry 3D</button>
-              <button type="button" class="btn-secondary" id="kb3dFallbackBtn">Switch to 2D</button>
-            </div>
-            <div class="kb3d-viewport" hidden>
-              <div class="kb3d-controls" role="group" aria-label="3D camera view">
-                <span class="kb3d-hint">Drag to rotate · Scroll to zoom · Tap keys</span>
-                <div class="kb3d-presets">
-                  <button type="button" class="kb3d-preset" data-preset="angle">Angle</button>
-                  <button type="button" class="kb3d-preset" data-preset="front">Front</button>
-                  <button type="button" class="kb3d-preset" data-preset="side">Side</button>
-                  <button type="button" class="kb3d-preset" data-preset="top">Top</button>
-                </div>
+        <!-- Right Scrollable Picker Column (Desktop) / Main Flow (Mobile) -->
+        <section class="picker-column" id="catalogSection" aria-label="Parts picker">
+          <!-- Step Tabs + Layout Switcher -->
+          <div class="picker-top">
+            <nav class="steps-nav" id="stepTabs" aria-label="Builder steps"></nav>
+            <div class="layout-bar">
+              <span class="layout-label">Layout</span>
+              <div class="segmented segmented-compact" role="group" aria-label="Keyboard layout">
+                <button type="button" data-layout-mode="ANSI" class="is-active" aria-pressed="true">US English (ANSI)</button>
+                <button type="button" data-layout-mode="ISO-IT" aria-pressed="false">Italian (ISO-IT)</button>
               </div>
             </div>
           </div>
-          <div id="moodboardWrap" class="moodboard-wrap" hidden></div>
-        </div>
 
-        <div class="typing-bar">
-          <button type="button" class="btn-secondary" id="zoomKeysBtn" aria-pressed="false" aria-controls="keyboardCanvasWrap">Zoom keys</button>
-          <input
-            type="text"
-            id="typingTestInput"
-            class="typing-input"
-            placeholder="Type to test…"
-            aria-label="Typing test: type here to hear your switches"
-            autocomplete="off"
-            autocapitalize="off"
-            autocorrect="off"
-            spellcheck="false"
-          />
-        </div>
-
-        <div id="compatBanner" class="compat-banner" role="status" aria-live="polite" hidden></div>
-      </section>
-
-      <a class="skip-link" href="#build">Skip to build</a>
-      <!-- Step Navigation -->
-      <section id="catalogSection" aria-label="Parts picker">
-        <nav class="steps-nav" id="stepTabs" aria-label="Builder steps"></nav>
-
-        <!-- Toolbar & Contextual Filters -->
-        <div class="toolbar-card">
           <div class="extra-subtabs" id="extraSubtabs" hidden></div>
 
-          <div class="toolbar-row">
-            <input
-              type="search"
-              id="searchInput"
-              class="search-input"
-              aria-label="Search parts"
-              enterkeyhint="search"
-              placeholder="Search parts or colours…"
-            />
-            <select id="vendorSelect" class="vendor-select" aria-label="Filter by European shop">
-              <option value="all">All EU Shops</option>
-            </select>
-            <label class="compat-check">
-              <input type="checkbox" id="compatToggle" checked />
-              Match layout and socket
-            </label>
-            <span class="results-count" id="resultsCount" role="status" aria-live="polite"></span>
+          <!-- Clean Search + Quick Chips + Collapsible Filters Drawer -->
+          <div class="toolbar-card">
+            <div class="toolbar-row">
+              <div class="search-field">
+                <svg class="ui-icon search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-3.5-3.5" />
+                </svg>
+                <input
+                  type="search"
+                  id="searchInput"
+                  class="search-input"
+                  aria-label="Search parts"
+                  enterkeyhint="search"
+                  placeholder="Search boards, colours, brands…"
+                />
+              </div>
+              <button
+                type="button"
+                class="btn-filters"
+                id="toggleFiltersBtn"
+                aria-expanded="false"
+                aria-controls="filtersDrawer"
+              >
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 6h16M7 12h10M10 18h4" />
+                </svg>
+                <span id="filtersBtnLabel">Filters</span>
+              </button>
+            </div>
+
+            <!-- 1 calm row of friendly quick chips -->
+            <div class="quick-chips" id="quickChips"></div>
+
+            <!-- Collapsible Advanced Filters Drawer -->
+            <div class="filters-drawer" id="filtersDrawer" hidden>
+              <div class="context-filters" id="contextFilters"></div>
+              <div class="drawer-footer-row">
+                <select id="vendorSelect" class="vendor-select" aria-label="Filter by European shop">
+                  <option value="all">All EU Shops</option>
+                </select>
+                <label class="compat-check">
+                  <input type="checkbox" id="compatToggle" checked />
+                  Only compatible parts
+                </label>
+                <span class="results-count" id="resultsCount" role="status" aria-live="polite"></span>
+                <button type="button" class="btn-text-subtle" id="clearFiltersBtn">Clear filters</button>
+              </div>
+            </div>
           </div>
 
-          <div class="context-filters" id="contextFilters"></div>
-        </div>
+          <!-- Product Grid (Photo-first cards for visual parts, audio-first rows for switches) -->
+          <div class="catalog-grid" id="catalogGrid"></div>
 
-        <!-- Product Grid -->
-        <div class="catalog-grid" id="catalogGrid"></div>
-
-        <div class="load-more-wrap">
-          <button class="btn-secondary" id="loadMoreBtn" type="button" hidden>Show more</button>
-        </div>
-      </section>
+          <div class="load-more-wrap">
+            <button class="btn-secondary" id="loadMoreBtn" type="button" hidden>Show more</button>
+          </div>
+        </section>
+      </div>
     </main>
 
-    <!-- Sticky Bottom Build Dock -->
-    <aside class="build-dock" id="build" tabindex="-1" aria-label="Current keyboard build">
-      <div class="dock-inner">
-        <a class="preview-link" href="#preview" aria-label="Back to preview" title="Back to preview">↑ <span>Preview</span></a>
-        <div class="dock-slots" id="buildDockSlots"></div>
-        <button class="btn-finish" id="finishBuildBtn" type="button" disabled>
-          Pick parts to finish
+    <!-- Smart Mobile Bottom Build Bar (hidden until at least 1 part is picked) -->
+    <aside class="mobile-build-bar" id="mobileBuildBar" hidden aria-label="Current keyboard build">
+      <div class="mobile-bar-inner">
+        <button type="button" class="mobile-bar-summary" id="mobileBuildSummaryBtn">
+          <span class="mobile-bar-thumbs" id="mobileBarThumbs" aria-hidden="true"></span>
+          <span class="mobile-bar-copy">
+            <strong id="mobileBarTitle">Your build</strong>
+            <small id="mobileBarSub">1 of 3 core parts</small>
+          </span>
+        </button>
+        <button type="button" class="btn-finish" id="mobilePrimaryActionBtn">
+          Next: Switches →
         </button>
       </div>
     </aside>
@@ -308,7 +410,6 @@
         <div class="modal-mascot-banner" aria-hidden="true">
           <!-- Cute flat black kitty with huge green eyes + Dachshund welcoming her -->
           <svg viewBox="0 0 220 74" width="210" height="70">
-            <!-- Black Kitty with huge green eyes -->
             <g transform="translate(8, 6)">
               <path d="M50 52 Q62 46 59 32" fill="none" stroke="#221F28" stroke-width="5.5" stroke-linecap="round" />
               <ellipse cx="32" cy="46" rx="18" ry="13" fill="#221F28" />
@@ -326,9 +427,7 @@
               <polygon points="32,37 29.8,34.6 34.2,34.6" fill="#F7A1B5" />
               <path d="M29.2 38 Q32 40.2 34.8 38" fill="none" stroke="#F7A1B5" stroke-width="1.5" stroke-linecap="round" />
             </g>
-            <!-- Cute little heart floating between them -->
             <path d="M90 28 C90 24.5 94.5 23 96.5 26 C98.5 23 103 24.5 103 28 C103 33 96.5 37 96.5 37 C96.5 37 90 33 90 28 Z" fill="#E86A7D" />
-            <!-- Dachshund (Bassotto) -->
             <g transform="translate(102, 8)">
               <path d="M16 40 Q7 33 9 23" fill="none" stroke="#7A4428" stroke-width="5.5" stroke-linecap="round" />
               <rect x="23" y="46" width="9" height="13" rx="4.5" fill="#63351D" />
@@ -362,17 +461,60 @@ Qui trovi pezzi veri da negozi europei e da YUNZII, sia ANSI che ISO italiano. P
       </div>
     </div>
 
+    <!-- Part Detail Sheet Modal -->
+    <div class="modal-backdrop" id="partDetailModal" hidden role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <div class="modal-card detail-card">
+        <button class="modal-close" id="closeDetailModalBtn" type="button" aria-label="Close">×</button>
+        <div class="detail-media">
+          <img id="detailImg" alt="" decoding="async" />
+        </div>
+        <div class="detail-meta-row">
+          <span class="detail-vendor" id="detailVendor"></span>
+          <a id="detailShopLink" class="link-subtle" href="#" target="_blank" rel="noopener noreferrer">View in shop ↗</a>
+        </div>
+        <h2 id="detailTitle" tabindex="-1"></h2>
+        <div class="detail-specs" id="detailSpecs"></div>
+
+        <div class="detail-variants-wrap" id="detailVariantsWrap" hidden>
+          <div class="note-label" id="detailVariantLabel">Option</div>
+          <div class="detail-variant-chips" id="detailVariantChips"></div>
+          <select class="variant-select" id="detailVariantSelect" aria-labelledby="detailVariantLabel" hidden></select>
+        </div>
+
+        <div class="detail-sound-row" id="detailSoundRow" hidden>
+          <button type="button" class="btn-hear" id="detailHearBtn" hidden>
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none" /></svg>
+            <span>Listen to sample</span>
+          </button>
+          <a class="btn-yt" id="detailYtLink" href="#" target="_blank" rel="noopener noreferrer" hidden>
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none" /></svg>
+            <span>YouTube sound test ↗</span>
+          </a>
+        </div>
+        <p class="detail-sound-note" id="detailSoundNote" hidden></p>
+
+        <div class="detail-actions">
+          <button type="button" class="btn-primary-full" id="detailChooseBtn">Choose this part</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Final Build & WhatsApp Share Modal -->
     <div class="modal-backdrop" id="finishModal" hidden role="dialog" aria-modal="true" aria-labelledby="finishModalTitle">
       <div class="modal-card">
         <button class="modal-close" id="closeFinishModalBtn" type="button" aria-label="Close">×</button>
-        <h2 id="finishModalTitle">Your build is ready</h2>
+        <h2 id="finishModalTitle" tabindex="-1">Your build is ready</h2>
         <p class="modal-lead">
           Check your picks, add a note if you want, and send the list on WhatsApp.
         </p>
 
         <p id="finishWarnings" class="compat-banner" hidden></p>
         <div class="summary-list" id="finishPartsList"></div>
+
+        <div class="finish-extras-hint" id="finishExtrasHint" hidden>
+          <span>Want a cute Artisan Esc, deskmat, or cable too?</span>
+          <button type="button" class="btn-text-subtle" id="finishAddExtrasBtn">Browse extras</button>
+        </div>
 
         <label class="note-label" for="personalNoteInput">Note (optional)</label>
         <textarea
@@ -395,12 +537,15 @@ Qui trovi pezzi veri da negozi europei e da YUNZII, sia ANSI che ISO italiano. P
             target="_blank"
             rel="noopener noreferrer"
           >
-            💬 Send on WhatsApp
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z" />
+            </svg>
+            <span>Send on WhatsApp</span>
           </a>
 
           <div class="modal-secondary-actions">
-            <button class="btn-secondary" id="copyMessageBtn" type="button">📋 Copy Text</button>
-            <button class="btn-secondary" id="copyLinkBtn" type="button">🔗 Copy Build Link</button>
+            <button class="btn-secondary" id="copyMessageBtn" type="button">Copy text</button>
+            <button class="btn-secondary" id="copyLinkBtn" type="button">Copy build link</button>
           </div>
         </div>
       </div>
