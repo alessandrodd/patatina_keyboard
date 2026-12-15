@@ -860,7 +860,7 @@ NON_EU_WAREHOUSE_RE = re.compile(r"\((?:cn|china)\)|\bcn warehouse\b|\bchina war
 USED_VARIANT_RE = re.compile(r"\b(used|secondhand|second[- ]hand|gebraucht|refurb\w*|b-?stock|open[- ]box|damaged)\b", re.I)
 
 # Currency amounts must never reach the public catalog, even inside free text
-AMOUNT = r"\d+(?:[.,\s]\d+)*"
+AMOUNT = r"\b\d+(?:[.,\s]\d+)*"
 CURRENCY = r"(?:[€$£¥]|\b(?:eur|euros?|usd|gbp|chf|cad|aud|jpy))"
 CURRENCY_RE = re.compile(
     rf"(?:{CURRENCY}\s*{AMOUNT}|{AMOUNT}\s*(?:[€$£¥]|(?:eur|euros?|usd|gbp|chf|cad|aud|jpy)\b)|[€$£¥])", re.I
