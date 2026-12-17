@@ -148,97 +148,88 @@ def build_card_html(qr_svg: str, mode: str) -> str:
       background: rgba(255, 255, 255, 0.92);
       border: 0.45mm solid #efd9d3;
       border-radius: 6.5mm;
-      padding: 6mm 6.5mm 5.5mm;
+      padding: 8.5mm 6mm 8.5mm;
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: space-between;
       text-align: center;
       box-shadow: 0 2mm 8mm rgba(80, 44, 56, 0.07);
     }}
+    .top-block {{
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3mm;
+    }}
     .mascots {{
-      width: 68mm;
+      width: 74mm;
       height: auto;
-      margin-bottom: 2.5mm;
     }}
     h1 {{
-      margin: 0 0 2.5mm;
+      margin: 0;
       font-family: "Fredoka", "Nunito", sans-serif;
-      font-size: 19pt;
+      font-size: 24pt;
       font-weight: 700;
-      line-height: 1.15;
+      line-height: 1.1;
       color: #2b6852;
       letter-spacing: -0.01em;
-    }}
-    .message {{
-      margin: 0 0 3.5mm;
-      font-size: 9.2pt;
-      line-height: 1.46;
-      font-weight: 600;
-      color: #4b3940;
-      max-width: 78mm;
     }}
     .qr-box {{
       background: #ffffff;
       border: 0.45mm solid #ecd8d4;
-      border-radius: 5mm;
-      padding: 2.8mm 2.8mm 2.6mm;
-      box-shadow: 0 1.5mm 5mm rgba(64, 38, 48, 0.06);
+      border-radius: 5.5mm;
+      padding: 3.4mm 3.4mm 3mm;
+      box-shadow: 0 1.8mm 6mm rgba(64, 38, 48, 0.06);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 1.6mm;
+      gap: 2mm;
     }}
     .qr-svg {{
-      width: 45mm;
-      height: 45mm;
+      width: 54mm;
+      height: 54mm;
       display: block;
     }}
     .qr-url {{
       font-family: "JetBrains Mono", monospace;
-      font-size: 6.7pt;
+      font-size: 6.8pt;
       font-weight: 600;
       color: #6d5860;
       letter-spacing: -0.01em;
     }}
     .footer-row {{
-      margin-top: auto;
-      padding-top: 3mm;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 1.8mm;
+      padding-bottom: 1mm;
     }}
     .mini-keys {{
       display: flex;
       align-items: center;
-      gap: 1.6mm;
+      justify-content: center;
+      gap: 1.4mm;
     }}
     .mini-key {{
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 6.4mm;
-      height: 5.8mm;
-      padding: 0 1.6mm;
-      border-radius: 1.5mm;
+      width: 7.4mm;
+      height: 7.0mm;
+      border-radius: 1.7mm;
       background: #fbf2ec;
-      border: 0.35mm solid #e5cec6;
-      box-shadow: 0 0.7mm 0 #dec2b8;
+      border: 0.38mm solid #e5cec6;
+      box-shadow: 0 0.85mm 0 #dec2b8;
       font-family: "JetBrains Mono", monospace;
-      font-size: 6pt;
+      font-size: 7.4pt;
       font-weight: 600;
-      color: #5c4850;
+      color: #4f3d44;
     }}
     .mini-key.is-accent {{
       background: #f8dce2;
       border-color: #eab8c3;
-      box-shadow: 0 0.7mm 0 #e0a3b1;
+      box-shadow: 0 0.85mm 0 #e0a3b1;
       color: #a9324b;
-    }}
-    .footer-note {{
-      font-size: 8.2pt;
-      font-weight: 700;
-      color: #7c5e68;
     }}
   </style>
 </head>
@@ -252,8 +243,9 @@ def build_card_html(qr_svg: str, mode: str) -> str:
 
     <div class="card">
       <div class="inner-sheet">
-        <!-- Cute flat stylized Black Kitty (huge emerald eyes) + Heart + Dachshund + Calico Kitty -->
-        <svg class="mascots" viewBox="0 0 284 74" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <div class="top-block">
+          <!-- Cute flat stylized Black Kitty (huge emerald eyes) + Heart + Dachshund + Calico Kitty -->
+          <svg class="mascots" viewBox="0 0 284 74" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <ellipse cx="42" cy="64" rx="22" ry="3.5" fill="#E3C7C2" opacity="0.45" />
           <ellipse cx="155" cy="64" rx="48" ry="3.8" fill="#E3C7C2" opacity="0.45" />
           <ellipse cx="246" cy="64" rx="21" ry="3.5" fill="#E3C7C2" opacity="0.45" />
@@ -328,11 +320,8 @@ def build_card_html(qr_svg: str, mode: str) -> str:
           </g>
         </svg>
 
-        <h1>Buon Natale, Patatina</h1>
-        <p class="message">
-          Inquadra il QR qui sotto per scegliere i pezzi della tua tastiera meccanica.
-          Quando hai deciso, mandami la lista su WhatsApp e poi la montiamo insieme.
-        </p>
+        <h1>Buon Natale!</h1>
+        </div>
 
         <div class="qr-box">
           {qr_svg}
@@ -340,16 +329,17 @@ def build_card_html(qr_svg: str, mode: str) -> str:
         </div>
 
         <div class="footer-row">
-          <div class="mini-keys" aria-hidden="true">
-            <span class="mini-key">ESC</span>
-            <span class="mini-key">C</span>
-            <span class="mini-key">L</span>
+          <div class="mini-keys" aria-label="PATATINA">
+            <span class="mini-key">P</span>
+            <span class="mini-key">A</span>
+            <span class="mini-key">T</span>
+            <span class="mini-key">A</span>
+            <span class="mini-key">T</span>
             <span class="mini-key">I</span>
-            <span class="mini-key">C</span>
-            <span class="mini-key">K</span>
+            <span class="mini-key">N</span>
+            <span class="mini-key">A</span>
             <span class="mini-key is-accent">♥</span>
           </div>
-          <div class="footer-note">Prenditi tutto il tempo che vuoi</div>
         </div>
       </div>
     </div>
