@@ -2402,7 +2402,8 @@ img.build-pick-thumb.is-broken {
     gap: 5px;
   }
 
-  .btn-hear {
+  .btn-hear,
+  .switch-actions .btn-yt {
     padding: 5px 9px;
     font-size: 0.74rem;
     min-height: 34px;

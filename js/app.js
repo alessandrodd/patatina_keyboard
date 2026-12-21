@@ -1234,7 +1234,7 @@ function renderCatalog() {
           : appState.cardVariant.get(item.id);
         const selectedVar = options.find((v) => v.label === remembered)?.label || options[0].label;
         const resolved = resolveOption(item, selectedVar);
-        const packId = resolvePackId(resolved.sound_pack || resolved.sound_profile);
+        const ytHref = youtubeSoundTestUrl(resolved, selectedVar);
         const isPickedExact = currentSel?.id === item.id && currentSel.variantLabel === selectedVar;
         return `
           <article class="switch-row ${isPickedExact ? "is-selected" : ""}" data-item-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}">
@@ -1246,10 +1246,10 @@ function renderCatalog() {
               <div class="switch-sub">${escHtml(buildCompactMeta(resolved))}</div>
             </div>
             <div class="switch-actions">
-              <button type="button" class="btn-hear" data-hear-pack="${escHtml(packId)}" aria-label="Listen to ${escHtml(item.title)}" title="Play reference sample (${escHtml(SOUND_PACK_META[packId]?.short || packId)})">
+              <a class="btn-yt" href="${escHtml(ytHref)}" target="_blank" rel="noopener noreferrer" aria-label="YouTube sound test for ${escHtml(item.title)}" title="Watch real YouTube sound tests for this switch">
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>
-                <span>Listen</span>
-              </button>
+                <span>Sound test ↗</span>
+              </a>
               <button type="button" class="${isPickedExact ? "btn-picked" : "btn-pick"}" data-pick-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}" aria-pressed="${isPickedExact}">
                 ${isPickedExact ? "✓ Chosen" : "Choose"}
               </button>
@@ -1430,10 +1430,10 @@ function renderPartDetail() {
       hearBtn.disabled = false;
       hearBtn.classList.remove("is-playing");
       const hearLabel = hearBtn.querySelector("span");
-      if (hearLabel) hearLabel.textContent = "Listen to sample";
-      hearBtn.onclick = () => playSwitchDemo(hearBtn, packId, "Listen to sample");
+      if (hearLabel) hearLabel.textContent = "Quick sample";
+      hearBtn.onclick = () => playSwitchDemo(hearBtn, packId, "Quick sample");
       soundNote.hidden = false;
-      soundNote.textContent = `Reference sample: ${SOUND_PACK_META[packId]?.label || packId}. Open YouTube for recordings of this exact switch.`;
+      soundNote.textContent = `Open YouTube to hear this exact switch. Quick sample plays a general ${SOUND_PACK_META[packId]?.short || packId} reference.`;
     } else {
       hearBtn.hidden = true;
       soundNote.hidden = true;
