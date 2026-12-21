@@ -245,6 +245,7 @@ def main() -> None:
     by_title = lambda needle: [x for x in items if needle.lower() in x["title"].lower()]
     for banned in (
         "Naevies & Raeds", "Naevies EC", "WS MM Switch", "GEON SWITCH SLIDERS", "Deskeys Gasket Switch Dampeners",
+        "Apri switch", "Alloggiamento superiore e stelo",
         "Nyfboard", "TAI-HAO PINE GREEN", "ZASHIKI WARASHI", "KAP WOB", "Deadline AirG",
         "Kei v2", "Viendi 8L", "Donegal-C", "Halcyon Corne", "Halcyon Elora", "Halcyon Kyria",
         "Halcyon Lily58", "Halcyon Ferris", "Basketweave-S", "Sesame Ergo", "REVERB Kit",

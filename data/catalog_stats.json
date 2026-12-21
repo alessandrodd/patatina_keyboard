@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-21T10:25:04.922671+00:00",
-  "total_items": 1405,
-  "catalog_size_kb": 1972.9,
+  "generated_at": "2026-12-21T22:22:00.851859+00:00",
+  "total_items": 1403,
+  "catalog_size_kb": 1983.2,
   "by_category": {
     "keycap": 373,
     "wrist_rest": 45,
     "board": 247,
-    "switch": 392,
+    "switch": 390,
     "artisan": 128,
     "deskmat": 150,
     "stabilizer": 38,
@@ -15,8 +15,8 @@
   "by_vendor": {
     "YUNZII": 232,
     "CandyKeys": 163,
-    "Keychron Italia": 150,
     "MonacoKeys": 150,
+    "Keychron Italia": 148,
     "Keychron Germany": 139,
     "KEYGEM": 97,
     "Akko EU": 91,
@@ -41,7 +41,7 @@
     "cute_cat_bear_items": 142
   },
   "rejected": {
-    "unclassified_or_excluded": 2894,
+    "unclassified_or_excluded": 2896,
     "oos_or_ineligible:switch": 497,
     "oos_or_ineligible:stabilizer": 23,
     "oos_or_ineligible:board": 820,

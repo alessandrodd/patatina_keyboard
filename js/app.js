@@ -100,6 +100,8 @@ const appState = {
     ledOrientation: "all",
     switchType: "all",
     soundProfile: "all",
+    actuationForce: "all",
+    switchFeature: "all",
     keycapTheme: "all",
     keycapProfile: "all",
     artisanTheme: "all",
@@ -738,6 +740,23 @@ function getFilteredItems() {
     if (cat === "switch") {
       if (f.switchType !== "all" && item.switch_type !== f.switchType) return false;
       if (f.soundProfile !== "all" && item.sound_profile !== f.soundProfile) return false;
+      if (f.actuationForce !== "all") {
+        const g = item.actuation_g;
+        if (!Number.isFinite(g)) return false;
+        if (f.actuationForce === "light" && g > 42) return false;
+        if (f.actuationForce === "medium" && (g < 43 || g > 52)) return false;
+        if (f.actuationForce === "heavy" && g < 53) return false;
+      }
+      if (f.switchFeature !== "all") {
+        if (f.switchFeature === "lubed" && !item.factory_lubed) return false;
+        if (f.switchFeature === "long_pole" && !item.long_pole) return false;
+        if (f.switchFeature === "5-pin" && item.pin_count !== 5) return false;
+        if (f.switchFeature === "3-pin" && item.pin_count !== 3) return false;
+        if (f.switchFeature === "full_pack") {
+          const minNeeded = board?.form_factor ? (BOARD_KEY_COUNTS[board.form_factor] || 70) : 70;
+          if (!item.pack_qty || item.pack_qty < minNeeded) return false;
+        }
+      }
     }
 
     if (cat === "keycap") {
@@ -784,6 +803,8 @@ function countActiveFilters() {
   } else if (cat === "switch") {
     if (f.switchType !== "all") count++;
     if (f.soundProfile !== "all") count++;
+    if (f.actuationForce !== "all") count++;
+    if (f.switchFeature !== "all") count++;
   } else if (cat === "keycap") {
     if (f.keycapTheme !== "all") count++;
     if (f.keycapProfile !== "all") count++;
@@ -1143,11 +1164,11 @@ function renderQuickChips() {
     ];
   } else if (cat === "switch") {
     chips = [
-      { label: "All", active: f.soundProfile === "all" && f.switchType === "all", apply: () => { f.soundProfile = "all"; f.switchType = "all"; } },
+      { label: "All", active: f.soundProfile === "all" && f.switchType === "all" && f.actuationForce === "all" && f.switchFeature === "all", apply: () => { f.soundProfile = "all"; f.switchType = "all"; f.actuationForce = "all"; f.switchFeature = "all"; } },
       { label: "Creamy", active: f.soundProfile === "creamy", apply: () => { f.soundProfile = f.soundProfile === "creamy" ? "all" : "creamy"; } },
       { label: "Deep Thocky", active: f.soundProfile === "thocky", apply: () => { f.soundProfile = f.soundProfile === "thocky" ? "all" : "thocky"; } },
       { label: "Whisper Quiet", active: f.soundProfile === "silent", apply: () => { f.soundProfile = f.soundProfile === "silent" ? "all" : "silent"; } },
-      { label: "Tactile", active: f.soundProfile === "tactile", apply: () => { f.soundProfile = f.soundProfile === "tactile" ? "all" : "tactile"; } },
+      { label: "Light (≤42g)", active: f.actuationForce === "light", apply: () => { f.actuationForce = f.actuationForce === "light" ? "all" : "light"; } },
     ];
   } else if (cat === "keycap") {
     chips = [
@@ -1247,6 +1268,20 @@ function renderAdvancedFilters() {
         ["silent", "Whisper Silent"],
         ["tactile", "Tactile"],
         ["clicky", "Clicky"],
+      ]) +
+      section("Actuation force", "actuationForce", [
+        ["all", "Any weight"],
+        ["light", "Light (≤42g)"],
+        ["medium", "Medium (43–52g)"],
+        ["heavy", "Heavy (53g+)"],
+      ]) +
+      section("Specs & pack", "switchFeature", [
+        ["all", "Any"],
+        ["lubed", "Factory lubed"],
+        ["long_pole", "Long-pole"],
+        ["5-pin", "5-pin"],
+        ["3-pin", "3-pin"],
+        ["full_pack", "Full-board pack (70+)"],
       ]);
   } else if (cat === "keycap") {
     const profiles = Array.from(
@@ -1323,9 +1358,11 @@ function buildItemTags(item) {
   } else if (item.category === "switch") {
     if (item.switch_type) tags.push(item.switch_type[0].toUpperCase() + item.switch_type.slice(1));
     tags.push(SOUND_DESCRIPTIONS[item.sound_profile] || item.sound_profile);
-    if (item.actuation_g) tags.push(`${item.actuation_g}g`);
+    if (item.actuation_g) tags.push(`${item.actuation_g}g actuation`);
     if (item.pack_qty) tags.push(`${item.pack_qty} pcs/pack`);
     if (item.factory_lubed) tags.push("Factory lubed");
+    if (item.long_pole) tags.push("Long-pole");
+    if (item.pin_count) tags.push(`${item.pin_count}-pin`);
     if (item.socket_type) tags.unshift(SOCKET_NAMES[item.socket_type]);
   } else if (item.category === "keycap") {
     const cov = keycapCoverageLabel(item);

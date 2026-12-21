@@ -78,8 +78,8 @@ NON_KEYBOARD_RE = re.compile(
     r"needs base kit|requires base kit|number ?pad|nummernfeld|usb hub|monitor arm|"
     r"estrattore|dynacap|price difference|special link|tastierino|piastra|big kitty|switch pads?|switch (?:storage )?container|"
     r"keycap (?:storage|tray)|collection box|display unit|color samples|spacekeys|limited leftover units|"
-    r"lubricant|schmiermittel|lube|stabilizer (?:shim|twister)|service|servizio|modding tastiere|alloggiamento inferiore|unteres gehäuse|"
-    r"domes|sliders?|dampeners?|iem|trs|interconnect cable|group[- ]buy|pre[- ]order|dekmats)\b",
+    r"lubricant|schmiermittel|lube|stabilizer (?:shim|twister)|service|servizio|modding tastiere|alloggiamento (?:inferiore|superiore)|unteres gehäuse|"
+    r"apri[- ]?switch|stelo per switch|domes|sliders?|dampeners?|iem|trs|interconnect cable|group[- ]buy|pre[- ]order|dekmats)\b",
     re.I,
 )
 
@@ -761,15 +761,20 @@ def extract_pack_qty(text: str, allow_bare_int: bool = False) -> int | None:
 
 
 def parse_actuation_force(title: str, desc: str) -> int | None:
-    """Prefer explicitly labeled operating/actuation force; avoid grabbing minimum or bottom-out force."""
-    labeled = re.search(
-        r"(?:operating|actuation|trigger|aktivierungs|ausl[öo]se|bet[äa]tigungs)\s*(?:force|kraft)?\s*[:=]?\s*"
-        r"(?:around|approx\.?|ca\.?|rund|about)?\s*([2-9]\d)(?:\.\d)?\s*(?:±\s*\d+(?:\.\d)?)?\s*(?:gf|g|cn)\b",
-        desc,
-        re.I,
-    )
-    if labeled:
-        return int(labeled.group(1))
+    """Prefer explicitly labeled operating/actuation force (EN/DE/IT); avoid grabbing minimum or bottom-out force."""
+    num = r"([2-9]\d)(?:\.\d)?\s*(?:±\s*\d+(?:\.\d)?)?\s*(?:gf|g|cn)\b"
+    pats = [
+        # EN/DE/IT label followed by number (with optional parenthetical, 'of'/'is'/'di', 'ca.'/'≈')
+        rf"(?:operating|operation|actuation|trigger)\s+force\s*(?:\([^)]*\))?\s*(?:is|of|:|=)?\s*(?:around|approx\.?|ca\.?|rund|about|[≈~])?\s*{num}",
+        rf"(?:forza\s+di\s+attuazione)\s*(?:di|:|=)?\s*(?:ca\.?|[≈~])?\s*{num}",
+        rf"(?:aktivierungs|ausl[öo]se|bet[äa]tigungs)kraft\s*(?:\([^)]*\))?\s*(?::|=)?\s*(?:around|approx\.?|ca\.?|rund|etwa|[≈~])?\s*{num}",
+        # Number immediately followed by actuation/operating force label (e.g. "60gf Operating Force", "45gf Aktivierungskraft", "50g actuation")
+        rf"(?<![\d.]){num}\s*(?:operating\s+force|operation\s+force|actuation(?:\s+force)?|aktivierungskraft|ausl[öo]sekraft|bet[äa]tigungskraft|liegt\s+die\s+aktivierungskraft)\b",
+    ]
+    for pat in pats:
+        m = re.search(pat, desc, re.I)
+        if m:
+            return int(m.group(1))
     m_title = re.search(r"(?<![\d.])([2-9]\d)(?:\.\d)?\s*(?:gf|g|cn)\b", title, re.I)
     if m_title:
         return int(m_title.group(1))
@@ -824,7 +829,15 @@ def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
     else:
         socket_type = "mx"
         keycap_stem = "mx"
-    lubed = bool(re.search(r"\b(factory lubed|pre-lubed|prelubed|lubed|vorgeschmiert)\b", low))
+    lubed = bool(re.search(r"\b(factory[- ]?lubed|pre[- ]?lubed|prelubed|vorgeschmiert|lubrication\s*[:=]?\s*yes)\b", low)) and not bool(
+        re.search(r"\b(unlubed|factory[- ]?lubed\s*[:=]?\s*no|lubrication\s*[:=]?\s*no)\b", low)
+    )
+    long_pole = bool(re.search(r"\b(long[- ]?pole|extended\s+pole|early\s+bottom(?:ing)?)\b", low))
+    pin_count: int | None = None
+    if re.search(r"\b5[- ]?pin\b|\bpcb[- ]?mount\b", low) and not re.search(r"\b3[- ]?pin\b", low):
+        pin_count = 5
+    elif re.search(r"\b3[- ]?pin\b|\bplate[- ]?mount\b", low) and not re.search(r"\b5[- ]?pin\b", low):
+        pin_count = 3
 
     # Actuation force only when clearly stated as operating/actuation force or in the title.
     actuation_g = parse_actuation_force(title, blob)
@@ -840,6 +853,8 @@ def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
         "socket_type": socket_type,
         "keycap_stem": keycap_stem,
         "factory_lubed": lubed,
+        "long_pole": long_pole,
+        "pin_count": pin_count,
         "actuation_g": actuation_g,
         "pack_qty": pack_qty,
     }
@@ -1242,6 +1257,10 @@ def enrich_option(item: dict[str, Any], option: dict[str, Any]) -> None:
         v_qty = extract_pack_qty(label, allow_bare_int=True)
         if v_qty and v_qty != item.get("pack_qty"):
             option["pack_qty"] = v_qty
+        if re.search(r"\bunlubed\b", label, re.I):
+            option["factory_lubed"] = False
+        elif re.search(r"\blubed\b", label, re.I):
+            option["factory_lubed"] = True
     if cat == "keycap":
         size = re.search(r"\b(?:60|65|75)%", label) or re.search(r"\b(?:60|65|75)% keycap", item["title"], re.I)
         if size:
