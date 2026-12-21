@@ -97,6 +97,7 @@ const appState = {
   filters: {
     formFactor: "all",
     boardStyle: "all",
+    ledOrientation: "all",
     switchType: "all",
     soundProfile: "all",
     keycapTheme: "all",
@@ -332,6 +333,12 @@ function getCompatWarnings() {
   if (board && kc && board.socket_type !== kc.socket_type) {
     warnings.push(`Keycap mismatch: the board is ${socket(board.socket_type)}, the keycaps are ${socket(kc.socket_type)}.`);
   }
+  if (board?.led_orientation === "north" && board.socket_type === "mx" && kc?.profile === "Cherry") {
+    warnings.push("North-facing LED board with Cherry-profile keycaps: middle-row keys can occasionally rub unless paired with long-pole switches (MOA, OEM, XDA or SA avoid this).");
+  }
+  if (board?.led_orientation === "south" && kc?.shine_through) {
+    warnings.push("South-facing LEDs make top-legend shine-through keycaps dimmer than on a north-facing board (they still fit fine).");
+  }
   return warnings;
 }
 
@@ -522,7 +529,9 @@ function getFilteredItems() {
       const hay = [
         item.title, item.brand, item.vendor, ...item.themes, item.profile, item.form_factor,
         item.switch_type, item.sound_profile, item.mount_style, item.material, item.build_type,
-        item.translucent ? "translucent" : "", item.label, ...item.layouts, item.socket_type,
+        item.translucent ? "translucent" : "",
+        item.led_orientation === "south" ? "south-facing south facing" : item.led_orientation === "north" ? "north-facing north facing" : "",
+        item.label, ...item.layouts, item.socket_type,
       ].join(" ").toLowerCase();
       if (!words.every((word) => {
         if (item.form_factor && ["60%", "65%", "75%", "80%", "96%"].includes(word)) {
@@ -545,6 +554,7 @@ function getFilteredItems() {
       if (f.boardStyle === "low" && item.profile_height !== "low") return false;
       if (f.boardStyle === "wireless" && !item.wireless) return false;
       if (f.boardStyle === "cute" && !(item.themes || []).some((t) => ["cute", "cat", "bear", "pastel"].includes(t))) return false;
+      if (f.ledOrientation !== "all" && item.led_orientation !== f.ledOrientation) return false;
     }
 
     if (cat === "switch") {
@@ -592,6 +602,7 @@ function countActiveFilters() {
   if (cat === "board") {
     if (f.formFactor !== "all") count++;
     if (f.boardStyle !== "all") count++;
+    if (f.ledOrientation !== "all") count++;
   } else if (cat === "switch") {
     if (f.switchType !== "all") count++;
     if (f.soundProfile !== "all") count++;
@@ -921,7 +932,7 @@ function renderQuickChips() {
   let chips = [];
   if (cat === "board") {
     chips = [
-      { label: "All", active: f.boardStyle === "all" && f.formFactor === "all", apply: () => { f.boardStyle = "all"; f.formFactor = "all"; } },
+      { label: "All", active: f.boardStyle === "all" && f.formFactor === "all" && f.ledOrientation === "all", apply: () => { f.boardStyle = "all"; f.formFactor = "all"; f.ledOrientation = "all"; } },
       { label: "YUNZII", active: f.boardStyle === "yunzii", apply: () => { f.boardStyle = f.boardStyle === "yunzii" ? "all" : "yunzii"; } },
       { label: "Cute & pastel", active: f.boardStyle === "cute", apply: () => { f.boardStyle = f.boardStyle === "cute" ? "all" : "cute"; } },
       { label: "Wireless", active: f.boardStyle === "wireless", apply: () => { f.boardStyle = f.boardStyle === "wireless" ? "all" : "wireless"; } },
@@ -1008,6 +1019,11 @@ function renderAdvancedFilters() {
         ["low", "Low-profile"],
         ["wireless", "Wireless"],
         ["cute", "Cute & pastel"],
+      ]) +
+      section("LED / PCB orientation", "ledOrientation", [
+        ["all", "Any"],
+        ["south", "South-facing (all keycaps)"],
+        ["north", "North-facing (shine-through)"],
       ]);
   } else if (cat === "switch") {
     bar.innerHTML =
@@ -1090,6 +1106,8 @@ function buildItemTags(item) {
     if (item.profile_height === "low") tags.push("Low-Profile");
     if (item.has_knob) tags.push("Knob");
     if (item.wireless) tags.push("Wireless");
+    if (item.led_orientation === "south") tags.push("South-facing LED");
+    else if (item.led_orientation === "north") tags.push("North-facing LED");
   } else if (item.category === "switch") {
     if (item.switch_type) tags.push(item.switch_type[0].toUpperCase() + item.switch_type.slice(1));
     tags.push(SOUND_DESCRIPTIONS[item.sound_profile] || item.sound_profile);

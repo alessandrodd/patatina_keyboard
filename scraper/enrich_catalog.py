@@ -78,7 +78,7 @@ NON_KEYBOARD_RE = re.compile(
     r"needs base kit|requires base kit|number ?pad|nummernfeld|usb hub|monitor arm|"
     r"estrattore|dynacap|price difference|special link|tastierino|piastra|big kitty|switch pads?|switch (?:storage )?container|"
     r"keycap (?:storage|tray)|collection box|display unit|color samples|spacekeys|limited leftover units|"
-    r"lubricant|schmiermittel|lube|stabilizer (?:shim|twister)|service|alloggiamento inferiore|unteres gehäuse|"
+    r"lubricant|schmiermittel|lube|stabilizer (?:shim|twister)|service|servizio|modding tastiere|alloggiamento inferiore|unteres gehäuse|"
     r"domes|iem|trs|interconnect cable|group[- ]buy|pre[- ]order|dekmats)\b",
     re.I,
 )
@@ -486,7 +486,7 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     mount = "unspecified"
     if re.search(r"\b(sandwich[- ]mount|stacked acrylic|acrylic layer)\b", low):
         mount = "sandwich"
-    elif re.search(r"\b(gasket|gasket-mount|gasket mount|leaf[- ]spring)\b", low):
+    elif re.search(r"\b(gasket|gasket-mount|gasket mount|leaf[- ]spring|rainy\s?75)\b", low):
         mount = "gasket"
     elif re.search(r"\b(top[- ]mount|top mount)\b", low):
         mount = "top"
@@ -550,6 +550,36 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
         re.search(r"\b(frosted|translucent|transparent|clear|ice|smoke)\b", tlow)
     )
 
+    # LED / PCB switch orientation: south-facing avoids Cherry-profile interference; north-facing favors shine-through
+    led_orientation = "unspecified"
+    has_south_txt = bool(re.search(
+        r"south[- ]?facing|nach\s+süden|süd[- ]?(?:ausgerichtet|facing|led)|rivolt[oaei]\s+a\s+sud|verso\s+sud|orientad[oa]s?\s+al\s+sur",
+        low,
+    ))
+    has_north_txt = bool(re.search(
+        r"north[- ]?facing|nach\s+norden|nord[- ]?(?:ausgerichtet|facing|led)|rivolt[oaei]\s+a\s+nord|verso\s+nord|orientad[oa]s?\s+al\s+norte",
+        low,
+    ))
+    if has_south_txt and not has_north_txt:
+        led_orientation = "south"
+    elif has_north_txt and not has_south_txt:
+        led_orientation = "north"
+    elif re.search(
+        r"\b(gmmk\s*2|glorious barebone|nyfboard|8bitdo retro|3068b|3098|lofree flow|air75|air100|"
+        r"keychron\s+c[123]\b|keychron\s+k[23678]\s+(?:wireless|\(version|\(ansi|\(iso|v2))",
+        tlow,
+    ) and not re.search(r"\b(pro|max|ultra)\b", tlow):
+        led_orientation = "north"
+    elif re.search(
+        r"\b(rainy\s?75|keychron\s+[qv]\d|keychron\s+k\d+\s+(?:pro|max|ultra)|lemokey|"
+        r"yunzii\s+(?:c68|c75|c98|b75|b87|b98|b104|al80|al98|x71|x98|if68|if75|if99|ql75|ql108)|"
+        r"monsgeek|5075b|mod\s*00[67]|mu01|mineral\s*0[12]|gem\s*01|tac87|"
+        r"tofu6[05]|tofu jr|kbdfans|neo ergo|evo80|qk100|nd75|nd104|zoomtkl|ikki68|sat75|"
+        r"bauer lite|praxis im|idobao|d60lite|paw65|halo75|mochi craft|mkc75)\b",
+        tlow,
+    ):
+        led_orientation = "south"
+
     return {
         "mount_style": mount,
         "sandwich_foam": "sandwich foam" in low,
@@ -561,6 +591,7 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
         "wireless": wireless,
         "socket_type": socket_type,
         "translucent": translucent,
+        "led_orientation": led_orientation,
     }
 
 
@@ -1099,6 +1130,8 @@ def main() -> None:
                 layouts = [lay for lay in ("ANSI", "ISO-IT") if lay in union]
             seen_keys.add(dedup_key)
             themes = detect_themes(title, blob)
+            if re.search(r"\brainy\s?75\b", title, re.I) and "pastel" not in themes:
+                themes.append("pastel")
             palette, palette_matched = infer_palette_from_text(
                 f"{title} {' '.join(v['label'] for v in valid_variants[:5])}"
             )

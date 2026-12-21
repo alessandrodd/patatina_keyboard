@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-15T17:54:47.301135+00:00",
-  "total_items": 1324,
-  "catalog_size_kb": 1336.9,
+  "generated_at": "2026-12-21T04:40:25.356156+00:00",
+  "total_items": 1323,
+  "catalog_size_kb": 1342.6,
   "by_category": {
-    "board": 262,
+    "board": 261,
     "keycap": 335,
     "wrist_rest": 42,
     "switch": 360,
@@ -25,13 +25,13 @@
     "Nyfter": 60,
     "Oblotzky Industries": 37,
     "MonsGeek EU": 26,
-    "Coffeekeys": 23,
+    "Coffeekeys": 22,
     "splitkb.com": 21,
     "Keyoo Keyboards": 13,
     "42.keebs": 3
   },
   "highlights": {
-    "ansi_boards": 219,
+    "ansi_boards": 218,
     "ansi_keycaps": 321,
     "iso_it_boards": 48,
     "iso_it_keycaps": 14,
@@ -42,7 +42,7 @@
     "cute_cat_bear_items": 139
   },
   "rejected": {
-    "unclassified_or_excluded": 2826,
+    "unclassified_or_excluded": 2827,
     "oos_or_over_budget:switch": 528,
     "oos_or_over_budget:stabilizer": 23,
     "oos_or_over_budget:board": 836,

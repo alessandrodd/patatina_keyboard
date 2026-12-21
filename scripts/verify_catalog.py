@@ -151,6 +151,8 @@ def main() -> None:
                     assert not is_addon_keycap_variant(lab), f"Add-on keycap variant leaked: {it['title']} / {lab}"
                 for lay in v.get("layouts", []):
                     assert lay in ("ANSI", "ISO-IT"), f"bad variant layout {lay} on {it['id']}"
+        if cat == "board":
+            assert it.get("led_orientation") in {"south", "north", "unspecified"}, f"Bad led_orientation on {it['id']}"
         if cat == "switch":
             assert it.get("actuation_g") is None or 20 <= it["actuation_g"] <= 120
             valid_packs = {
@@ -200,6 +202,10 @@ def main() -> None:
     assert len(cute_cat_bear) >= 40, f"Too few cute/cat/bear items: {len(cute_cat_bear)}"
     assert len(yunzii_items) >= 100, f"Too few Yunzii items: {len(yunzii_items)}"
     assert len(yunzii_boards) >= 20, f"Too few Yunzii boards: {len(yunzii_boards)}"
+    rainy75 = [x for x in items if x["category"] == "board" and "rainy75" in x["title"].lower().replace(" ", "")]
+    assert rainy75 and rainy75[0]["led_orientation"] == "south" and rainy75[0]["mount_style"] == "gasket", "Missing/mis-tagged Rainy75"
+    led_counts = Counter(x.get("led_orientation") for x in items if x["category"] == "board")
+    assert led_counts["south"] >= 100 and led_counts["north"] >= 5, f"Unexpected LED counts: {led_counts}"
     for st in ("linear", "tactile", "silent", "clicky"):
         assert sw_types[st] >= 5, f"Too few {st} switches: {sw_types[st]}"
 
