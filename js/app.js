@@ -41,7 +41,7 @@ const DEFAULT_CONFIG = {
   recipientName: "",
   welcomeTitle: "Buon Natale, Piccolina",
   welcomeMessage:
-    "So che la parte più bella di una tastiera meccanica è scegliersi i pezzi e montarla, quindi non ho voluto comprarne una io al posto tuo.\n\nQui trovi pezzi veri da negozi europei e da YUNZII, sia ANSI che ISO italiano. Puoi vederli in anteprima in 2D o 3D e sentire come suonano gli switch. Prenditi tutto il tempo che vuoi, e quando hai scelto mandami la lista su WhatsApp così ordino tutto.",
+    'Non volevo privarti del divertimento e della soddisfazione di scegliere i pezzi... né dello struggle di dover decidere tra i keycap orsetto e quelli gattino 😏\n\nQui hai tutte le opzioni che vuoi: quando hai scelto premi "Send on WhatsApp" e presto sarà tutto a casa per montarla assieme 😙',
   defaultLayout: "ANSI",
   whatsappPhone: "",
   whatsappHeader: "Ecco i pezzi che ho scelto per la mia tastiera:",
