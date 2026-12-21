@@ -7,7 +7,7 @@ A static GitHub Pages workshop for putting together a mechanical keyboard gift. 
 - The catalog includes EU, German and Italian shops and YUNZII. Availability comes from a saved snapshot. Check the shop for current stock, quantities and shipping.
 - ANSI US QWERTY is the default. ISO-IT uses Italian legends, AltGr, a short left Shift and an L-shaped Enter. A generic ISO keycap set may fit physically without providing Italian legends.
 - Choose a board, switches, keycaps and optional extras. The preview approximates six board sizes, colours and switch sounds. Check the exact switch family, hot-swap support and key sizes before ordering.
-- Category caps in `scraper/config.py` filter individual items. The workshop does not calculate or enforce a combined total. The public catalog omits prices.
+- All eligible in-stock parts from the scraped shops are included with no upper budget cap. The public catalog omits prices.
 - **I'm Done** prepares an Italian message for any WhatsApp contact with shop links and selected options. **Copy Text** keeps the full message for long builds. **Copy Build Link** shares the parts and layout without the personal note.
 
 ## Local Preview
@@ -26,12 +26,11 @@ Edit [`config.json`](config.json):
 - `welcomeTitle` / `welcomeMessage`: customize the Christmas note shown when she opens the page.
 - `whatsappPhone`: leave empty (`""`) so WhatsApp lets her pick any contact, or enter digits with country code (e.g. `"491701234567"`) to open directly to your chat.
 
-## Refresh EU/DE Catalog or Adjust Budget Caps
+## Refresh EU/DE Catalog
 
 For an offline refresh with an existing local cache, run `python3 scraper/enrich_catalog.py` followed by `python3 scripts/verify_catalog.py`.
 
-1. Adjust `BUDGET_CAPS_EUR` in `scraper/config.py` if needed.
-2. Re-run the scraper & enricher:
+To re-scrape and rebuild from scratch:
 
 ```bash
 python3 scraper/scrape_eu_stores.py

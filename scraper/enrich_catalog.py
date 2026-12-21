@@ -25,7 +25,7 @@ from typing import Any
 from PIL import Image
 import requests
 
-from config import BUDGET_CAPS_EUR, CURRENCY_TO_EUR, DATA_DIR, MAX_ITEMS_PER_CATEGORY, RAW_CACHE_DIR, VENDORS
+from config import CURRENCY_TO_EUR, DATA_DIR, MAX_ITEMS_PER_CATEGORY, RAW_CACHE_DIR, VENDORS
 
 # ---------------------------------------------------------------------------
 # Exclusion & classification regexes
@@ -165,7 +165,7 @@ BOARD_RE = re.compile(
     r"neo65|neo70|neo75|neo80|zoom65|zoom75|zoom tkl|tofu60|tofu65|bakeneko|kbd67|tiger lite|"
     r"lucky65|rainy75|bridge75|nd75|crush80|evo80|cycle7|cycle8|luminkey|mode envoy|mode sonnet|"
     r"qwertykeys|qk65|qk75|qk80|qk100|corne|lily58|sofle|kyria|elora|sweep|ferris|fruitbar|"
-    r"southpaw|stacked acrylic|sandwich)\b",
+    r"southpaw|stacked acrylic|sandwich|hibi june)\b",
     re.I,
 )
 
@@ -988,17 +988,17 @@ def classify_product(item: dict[str, Any]) -> str | None:
     if re.search(r"\btastenkappen-set\b", (item.get("description") or "")[:100], re.I) and "artisan" in ptlow:
         return None
 
-    # 5. Artisan / novelty single keycap (title + product_type only, exclude full keycap sets)
+    # 5. Artisan / novelty single keycap (title + product_type only, exclude full keycap sets & HIBI boards/keysets)
     if (
         (ARTISAN_RE.search(f"{title} {pt}") or "artisan" in ptlow or "zomo" in tlow)
-        and not re.search(r"\b(keycap set|base kit|full set|\d{2,3}[- ]key)\b", tlow)
+        and not re.search(r"\b(keycap set|base kit|full set|\d{2,3}[- ]key|hibi\s+pbt|hibi\s+june)\b", tlow)
     ):
         return "artisan"
 
     # 6. Keycaps (check before switches & boards because "Cherry Profile Keycaps" mentions Cherry,
     #    but NEVER steal complete keyboards whose title mentions included keycaps, e.g. "Nyfboard ... mit PBT Keycaps").
     is_whole_keyboard_title = bool(
-        re.search(r"\b(nyfboard|tastatur|tastiera|keyboard)\b", tlow)
+        re.search(r"\b(nyfboard|tastatur|tastiera|keyboard|hibi\s+june)\b", tlow)
         and not re.search(r"\b(keycap|keycaps|tastenkappen|copritasti|keyset)\b\s*(?:set|kit|\(|$)", tlow)
     ) or (ptlow == "tastatur" and bool(re.search(r"\bmit\b.*\bkeycaps?\b", tlow)))
     if not is_whole_keyboard_title and (
@@ -1035,7 +1035,7 @@ def classify_product(item: dict[str, Any]) -> str | None:
         if SOLDER_OR_INCOMPLETE_BOARD_RE.search(f"{title} {pt} {tags_str} {item.get('description') or ''}"):
             return None
         if re.search(r"\b(keyboard|tastatur|tastiera|tastiere|diy kit|kits|custom keyboard|benutzerdefinierte tastatur)\b", ptlow) or re.search(
-            r"\b(keyboard|tastatur|tastiera|tastiere|barebone|diy kit|kit\b|60%|65%|75%|80%|tkl|100%|alice|keychron|monsgeek|yunzii|akko|neo\d|zoom\d|qk\d|tofu\d|lucky65|rainy75|bridge75|fruitbar|southpaw|corne|sofle|lily58)\b",
+            r"\b(keyboard|tastatur|tastiera|tastiere|barebone|diy kit|kit\b|60%|65%|75%|80%|tkl|100%|alice|keychron|monsgeek|yunzii|akko|neo\d|zoom\d|qk\d|tofu\d|lucky65|rainy75|bridge75|fruitbar|southpaw|corne|sofle|lily58|hibi\s+june)\b",
             tlow,
         ):
             # Exclude raw switches/keycaps/parts misclassified
@@ -1098,16 +1098,17 @@ def is_addon_keycap_variant(label: str) -> bool:
     return False
 
 
-def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> list[dict[str, Any]]:
-    """Return available variants within EUR budget cap (WITHOUT exposing prices).
+def pick_best_variants(item: dict[str, Any], cat: str) -> list[dict[str, Any]]:
+    """Return available standalone variants (no upper budget cap; WITHOUT exposing prices).
 
-    Also drops variants that cannot be bought on their own (keycap add-on kits), explicit non-Italian
-    layouts (AZERTY, Korean, UK-ISO, Nordic ...) and, when an EU alternative exists, non-EU warehouses.
+    Drops sub-minimum placeholder/spare prices, variants that cannot be bought on their own
+    (keycap add-on kits), explicit non-Italian layouts (AZERTY, Korean, UK-ISO, Nordic ...),
+    and non-EU warehouses when an EU alternative exists.
     Variants that explicitly claim a layout carry it in ``layouts``.
     """
     fx = CURRENCY_TO_EUR.get((item.get("currency") or "EUR").upper(), 1.0)
     min_price_eur = 32.0 if cat == "board" else 14.0 if cat == "keycap" else 1.0
-    # Modular sets often have only small, creatively named child kits under the cap.
+    # Modular sets often have small child kits; require a standalone base/full kit.
     modular = re.search(r"\b(gmk|epbt|kat|kam|pbtfans|dcs|swg|keykobo|kkb|kap|dmk|mw|milkyway|deadline)\b", item["title"], re.I)
     bare = cat == "board" and bool(BAREBONE_RE.search(item["title"]))
     valid = []
@@ -1116,7 +1117,7 @@ def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> 
         if not v.get("available"):
             continue
         price_eur = float(v.get("price") or 0) * fx
-        if not min_price_eur <= price_eur <= max_price_eur:
+        if price_eur < min_price_eur:
             continue
         vtitle = scrub_prices((v.get("title") or "Default").strip()) or "Standard"
         if USED_VARIANT_RE.search(vtitle):
@@ -1321,10 +1322,9 @@ def main() -> None:
                 stats_rejected["unclassified_or_excluded"] += 1
                 continue
 
-            cap = BUDGET_CAPS_EUR[cat]
-            valid_variants = pick_best_variants(item, cat, cap)
+            valid_variants = pick_best_variants(item, cat)
             if not valid_variants:
-                stats_rejected[f"oos_or_over_budget:{cat}"] += 1
+                stats_rejected[f"oos_or_ineligible:{cat}"] += 1
                 continue
 
             images = [im for im in (item.get("images") or []) if im]

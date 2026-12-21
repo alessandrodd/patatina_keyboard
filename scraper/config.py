@@ -6,21 +6,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 RAW_CACHE_DIR = Path(__file__).resolve().parent / "raw_cache"
 DATA_DIR = ROOT_DIR / "data"
 
-# Budget caps in EUR tuned for a ~400 EUR total gift budget
+# No upper budget cap: all eligible in-stock parts from EU/DE/IT & YUNZII shops are included
 # (prices are NEVER exposed in the public frontend catalog).
-# Adjust these values and re-run `python3 scraper/enrich_catalog.py` to update the catalog.
-TOTAL_BUDGET_EUR = 400.0
-
-BUDGET_CAPS_EUR = {
-    "board": 285.0,       # Barebone kits, CNC aluminum & DIY kits, Yunzii/Akko/Keychron Q/MonsGeek
-    "switch": 70.0,       # Switch packs (including full 70-110 packs & premium tactile/linear)
-    "keycap": 135.0,      # Full keycap sets (PBTfans, GMK, ePBT, ISO-IT & cute sets)
-    "artisan": 65.0,      # Single artisan / cute cat/bear / resin & metal novelty Esc keycaps
-    "deskmat": 45.0,      # Deskmats
-    "cable": 65.0,        # Coiled / aviator / custom USB-C cables
-    "wrist_rest": 55.0,   # Wood / resin / silicone wrist rests
-    "stabilizer": 40.0,   # Premium stabilizers
-}
 
 # Approximate FX conversion to EUR for USD-priced storefronts (e.g. Yunzii)
 CURRENCY_TO_EUR = {
@@ -31,14 +18,14 @@ CURRENCY_TO_EUR = {
 # Maximum total items per category in the final catalog (keeps GitHub Pages JSON fast & snappy
 # while still offering huge variety across all EU/DE vendors).
 MAX_ITEMS_PER_CATEGORY = {
-    "board": 400,
-    "switch": 360,
-    "keycap": 420,
-    "artisan": 160,
-    "deskmat": 130,
-    "cable": 90,
-    "wrist_rest": 70,
-    "stabilizer": 55,
+    "board": 500,
+    "switch": 400,
+    "keycap": 500,
+    "artisan": 180,
+    "deskmat": 150,
+    "cable": 100,
+    "wrist_rest": 80,
+    "stabilizer": 60,
 }
 
 # Major EU & Germany mechanical keyboard vendors (all ship within EU to Germany, no customs).

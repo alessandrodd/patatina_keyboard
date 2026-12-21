@@ -45,7 +45,7 @@ const DEFAULT_CONFIG = {
   defaultLayout: "ANSI",
   whatsappPhone: "",
   whatsappHeader: "Ecco i pezzi che ho scelto per la mia tastiera:",
-  whatsappFooter: "Non vedo l'ora di montarla insieme! ❤️\nLa tua Micetta",
+  whatsappFooter: "🥔",
 };
 
 const SOUND_DESCRIPTIONS = {
