@@ -79,7 +79,30 @@ NON_KEYBOARD_RE = re.compile(
     r"estrattore|dynacap|price difference|special link|tastierino|piastra|big kitty|switch pads?|switch (?:storage )?container|"
     r"keycap (?:storage|tray)|collection box|display unit|color samples|spacekeys|limited leftover units|"
     r"lubricant|schmiermittel|lube|stabilizer (?:shim|twister)|service|servizio|modding tastiere|alloggiamento inferiore|unteres gehäuse|"
-    r"domes|iem|trs|interconnect cable|group[- ]buy|pre[- ]order|dekmats)\b",
+    r"domes|sliders?|dampeners?|iem|trs|interconnect cable|group[- ]buy|pre[- ]order|dekmats)\b",
+    re.I,
+)
+
+# Incompatible switch technologies (Hall-Effect / magnetic, optical, electro-capacitive / Topre, TMR)
+INCOMPAT_SWITCH_TECH_RE = re.compile(
+    r"\b(he|hall[- ]?effect|magnetic[oaei]?|magnetisch\w*|optical|ottic[oaei]|optisch\w*|tmr|inductive|"
+    r"electro[- ]?capacitive|topre|ec\s+switch(?:es)?)\b",
+    re.I,
+)
+EC_TOKEN_RE = re.compile(r"(?:\bEC\b|\(EC\)|electro[- ]?capacitive|\btopre\b)")
+SWITCH_PART_ONLY_RE = re.compile(
+    r"(?:\b(?:sliders?|dampeners?|domes?|switch\s+parts?|housing\s+only|stems?\s+only)\b|"
+    r"^\s*(?:stem|top|bottom)\s*-|"
+    r"order\s+stem,\s*top,\s*and\s*bottom\s+housing\s+separately|"
+    r"need\s+springs\s+for\s+a\s+complete\s+switch)",
+    re.I,
+)
+SOLDER_OR_INCOMPLETE_BOARD_RE = re.compile(
+    r"(?:\b(?:through[- ]?hole|easy\s+to\s+solder|solder[- ]?only|requires?\s+soldering|soldering\s+required|"
+    r"gelötet\s+werden|löten\s+erforderlich|hand[- ]?solder|not\s+compatible\s+with[^.]{0,30}hotswap|"
+    r"pro\s+micro[- ]based|pcb\s+assembly\s*\.?\s*for\s+a\s+complete|includes?\s+only\s+the\s+pre[- ]?soldered|"
+    r"does\s+not\s+include\s+any\s+plate|pcb\s+nach\s+wahl|für\s+mx\s+und\s+ec)\b|"
+    r"\bhalcyon\s+(?:corne|elora|kyria|lily58|ferris)\b)",
     re.I,
 )
 
@@ -391,7 +414,9 @@ def detect_variant_layouts(label: str, is_barebone: bool = False) -> list[str] |
     return None
 
 
-def detect_layouts(title: str, blob: str, category: str, vendor_id: str = "") -> list[str]:
+def detect_layouts(
+    title: str, blob: str, category: str, vendor_id: str = "", tags: list[str] | None = None
+) -> list[str]:
     """Descriptions can mention optional language kits. Only listings or options establish legends."""
     if category not in ("board", "keycap"):
         return ["ANSI", "ISO-IT"]
@@ -401,6 +426,25 @@ def detect_layouts(title: str, blob: str, category: str, vendor_id: str = "") ->
         return []
     if explicit:
         return explicit
+    # Reject listings whose description explicitly restricts them to a foreign layout (e.g. "Only offered in ISO ES").
+    if not bare and re.search(
+        r"\b(?:only\s+offered\s+in\s+iso[- ]?(?:es|de|fr|uk|nordic)|"
+        r"nur\s+(?:im\s+|in\s+)?iso[- ]?(?:de|es|fr|uk|nordic)|"
+        r"solo\s+(?:in\s+|en\s+)?iso[- ]?(?:es|de|fr|uk|nordic))\b",
+        blob,
+        re.I,
+    ):
+        return []
+    # Reject listings tagged exclusively with foreign ISO layouts when neither ANSI nor ISO-IT is tagged.
+    tag_list = [str(t) for t in (tags or [])]
+    if tag_list and not bare:
+        has_foreign_tag = any(FOREIGN_LAYOUT_RE.search(t) and not IT_LAYOUT_RE.search(t) for t in tag_list)
+        has_supported_tag = any(ANSI_RE.search(t) or IT_LAYOUT_RE.search(t) for t in tag_list)
+        if has_foreign_tag and not has_supported_tag:
+            return []
+    # Nyfter is a German ISO-DE keyboard brand unless ANSI/ISO-IT is explicitly stated.
+    if vendor_id == "nyfter" and category == "board" and not bare:
+        return []
     if re.search(r"\b(?:qwertz|iso-de)\b", blob, re.I) and not ANSI_RE.search(blob) and not bare:
         return []
     if bare and re.search(r"\b(?:ansi (?:and|und) iso|iso (?:and|und) ansi|ansi/iso|iso/ansi)\b", blob, re.I):
@@ -414,7 +458,7 @@ FORM_FACTOR_PATTERNS: list[tuple[str, str, str]] = [
     (
         "Alice / Split",
         r"\b(alice|arisu|split keyboard|split ergo|ergo|acr pro alice)\b",
-        r"\b(corne|lily58|sofle|kyria|elora|sweep|ferris|q8|q10|v8|v10|k15)\b",
+        r"\b(corne|lily58|sofle|kyria|elora|sweep|ferris|q8|q10|v8|v10|k15|m6)\b",
     ),
     (
         "60%",
@@ -499,7 +543,10 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     case_word = r"(?:case|body|frame|housing|chassis|shell|gehäuse|gehaeuse)"
     if re.search(r"\b(stacked acrylic|frosted acrylic|acrylic " + case_word + r"|acrylic keyboard|pmma)\b", low) or "acrylic" in tlow:
         material = "acrylic"
-    elif re.search(r"\b(polycarbonate(?! (?:plate|staebies))|polycarbonate plate & case|pc " + case_word + r"|translucent " + case_word + r"|clear " + case_word + r")\b", low):
+    elif (
+        re.search(r"\b(polycarbonate|pc)\s+" + case_word + r"|\bpolycarbonate\s+(?:plate\s*&\s*case|keyboard|edition)\b|\bfrosted\s+polycarbonate\b|\b(?:translucent|clear)\s+" + case_word + r"\b", low)
+        or re.search(r"\bpolycarbonate\b", tlow)
+    ):
         material = "polycarbonate"
     elif re.search(r"\b(wood|wooden|walnut|bamboo|oak|maple|holz)\b", tlow) or re.search(
         r"\b(?:wood|wooden|walnut|bamboo|holz)\s+" + case_word, low
@@ -508,7 +555,7 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     elif re.search(
         r"\b(?:aluminum|aluminium|alu|cnc[- ]?(?:machined|aluminum)?)\s+" + case_word + r"|\bfull[- ](?:aluminum|aluminium)\b|"
         r"\bmetal " + case_word + r"|\ball[- ]metal\b|\bcnc\b|\b(?:aluminum|aluminium)\b.{0,24}\b(?:keyboard|tastatur)\b|"
-        r"\b(?:q[1-9]|neo\d{2}|zoom\d{2}|qk\d{2})\b",
+        r"\b(?:q[1-9]|neo\d{2}|zoom\d{2}|qk\d{2}|tofu\s*(?:60|65|jr))\b",
         low,
     ):
         material = "aluminum"
@@ -519,10 +566,14 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
         material = "aluminum / acrylic"
     profile_height = (
         "low"
-        if re.search(
-            r"\b(low[- ]profile|ultra[- ]slim|slim|choc|k1|k3|k5|k7|s1|air75|air60|air96|air100|"
-            r"k9|k15|k17|node75|node100|magi75|flow lite)\b",
-            low,
+        if (
+            re.search(
+                r"\b(low[- ]profile|ultra[- ]slim|slim|choc|k1|k3|k5|k7|s1|air75|air60|air96|air100|"
+                r"k9|k15|k17|magi75|magi96|flow lite|lofree flow)\b",
+                tlow,
+            )
+            or (re.search(r"\b(node75|node100)\b", tlow) and not re.search(r"\bhigh[- ]profile\b", tlow))
+            or re.search(r"\b(low[- ]profile\s+(?:keyboard|tastatur|tastiera|mech|mechanical|wireless|switch)|ultra[- ]slim\s+wireless)\b", low[: len(tlow) + 400])
         )
         else "high"
     )
@@ -541,11 +592,53 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     if labels_low and all("keyboard kit" in v for v in labels_low):
         build_type = "barebone"
         barebone_option = True
-    # A knob counts only when the title says so, or every purchasable option has one
-    knob_re = r"\b(knob|rotary|encoder|drehregler|knopf|manopola)\b"
-    has_knob = bool(re.search(knob_re, tlow) or re.search(r"\+\s*knob\b", low)) or bool(labels_low and all(re.search(knob_re, v) for v in labels_low))
-    wireless = bool(re.search(r"\b(wireless|bluetooth|2\.4g|2\.4 ghz|tri-mode|trimode|kabellos|kabellose|senza fili|bt5)\b", low))
-    socket_type = "low_profile" if profile_height == "low" else "mx"
+
+    # Knob detection: explicit negative expressions ("without knob") win over bare "knob" substrings.
+    no_knob_re = r"\b(without\s+knob|no\s+knob|ohne\s+knopf|ohne\s+drehregler|senza\s+manopola)\b"
+    knob_re = r"\b(knob|rotary|encoder|drehregler|drehknopf|knopf|manopola)\b"
+    def _label_has_knob(v: str) -> bool | None:
+        if re.search(no_knob_re, v, re.I):
+            return False
+        if re.search(knob_re, v, re.I):
+            return True
+        return None
+    var_knob_states = [_label_has_knob(v) for v in labels_low]
+    if var_knob_states and all(s is False for s in var_knob_states):
+        has_knob = False
+    elif var_knob_states and all(s is True for s in var_knob_states):
+        has_knob = True
+    elif re.search(no_knob_re, tlow):
+        has_knob = False
+    else:
+        has_knob = bool(
+            re.search(knob_re, tlow)
+            or re.search(r"\+\s*knob\b|\bdual[- ]style\s+knob\b|\bmit\s+drehknopf\b", low[: len(tlow) + 600])
+        )
+
+    # Wireless detection: respect explicit wired-only statements and per-variant wired/wireless labels.
+    wired_only_re = r"\b(wired[- ]only|only\s+supports?\s+wired|does\s+not\s+support\s+wireless|no\s+wireless|nur\s+kabelgebunden|solo\s+cablata)\b"
+    wireless_pos_re = r"\b(wireless|bluetooth|2\.4g|2\.4\s*ghz|tri[- ]?mode|dual[- ]?mode|kabellos\w*|senza\s+fili|bt5)\b"
+    if re.search(wired_only_re, low) or (re.search(r"\b(wired|cablat[oa])\b", tlow) and not re.search(wireless_pos_re, tlow)):
+        wireless = False
+    else:
+        wireless = bool(re.search(wireless_pos_re, low))
+
+    # Separate PCB switch footprint from keycap stem mount for low-profile boards.
+    if profile_height == "low":
+        if re.search(r"\bchoc\b", tlow) or (labels_low and all(v.strip() == "choc" for v in labels_low)):
+            socket_type = "kailh_choc_v1"
+        elif re.search(r"\b(air75\s*v3|air60\s*v3|air100|node75|node100)\b", tlow) or re.search(r"\b(?:blush|red|brown|silver)\s+nano\b", " ".join(labels_low)):
+            socket_type = "gateron_lp_3"
+        elif re.search(r"\b(lofree\s+flow|magi75|magi96)\b", tlow):
+            socket_type = "kailh_lp_pom"
+        elif re.search(r"\b(keychron|air75\s*v2|gateron\s+low[- ]?profile|ks-33)\b", low[: len(tlow) + 500]):
+            socket_type = "gateron_lp"
+        else:
+            socket_type = "low_profile_unknown"
+    else:
+        socket_type = "mx"
+    keycap_stem = "choc" if socket_type == "kailh_choc_v1" else "mx"
+
     translucent = material in ("acrylic", "polycarbonate", "aluminum / acrylic") or "translucent top" in low or bool(
         re.search(r"\b(frosted|translucent|transparent|clear|ice|smoke)\b", tlow)
     )
@@ -580,7 +673,15 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     ):
         led_orientation = "south"
 
-    has_backlight = not bool(re.search(r"\b(8bitdo retro|rainy\s?75\s+lite)\b", tlow))
+    # Tri-state backlight: True (confirmed RGB/backlight), False (confirmed no RGB/backlight), None (unconfirmed)
+    no_backlight_re = r"\b(no\s+(?:per[- ]?key\s+)?rgb|no\s+backlight|without\s+(?:rgb|backlight)|non[- ]?rgb|non[- ]?backlit|ohne\s+rgb|senza\s+rgb|8bitdo\s+retro|rainy\s?75\s+lite)\b"
+    yes_backlight_re = r"\b(rgb\b|per[- ]?key\s+rgb|backlight|backlit|hintergrundbeleuchtung|retroilluminazione|rgb[- ]?beleuchtung|white\s+led|south[- ]?facing\s+(?:rgb|led)|north[- ]?facing\s+(?:rgb|led))\b"
+    if re.search(no_backlight_re, low):
+        has_backlight: bool | None = False
+    elif re.search(yes_backlight_re, low):
+        has_backlight = True
+    else:
+        has_backlight = None
 
     return {
         "mount_style": mount,
@@ -592,6 +693,7 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
         "has_knob": has_knob,
         "wireless": wireless,
         "socket_type": socket_type,
+        "keycap_stem": keycap_stem,
         "translucent": translucent,
         "led_orientation": led_orientation,
         "has_backlight": has_backlight,
@@ -635,6 +737,45 @@ def detect_sound_pack(text: str, sw_type: str, sound_profile: str) -> str:
     return "nk_cream"
 
 
+def extract_pack_qty(text: str, allow_bare_int: bool = False) -> int | None:
+    """Parse switch pack quantity (e.g. '35pcs', '10 Stück', 'x10', '45 Switches', or bare '70')."""
+    if not text:
+        return None
+    low = text.lower().strip()
+    if allow_bare_int and re.fullmatch(r"\d{1,3}", low):
+        n = int(low)
+        return n if 1 <= n <= 200 else None
+    pats = [
+        r"\b(\d{1,3})\s*(?:pcs?\.?|pieces?|st[üu]ck|pz\.?|switches?|schalter|interruttori)\b",
+        r"(?:^|[\s(/\[]|pack\s+of\s+|set\s+of\s+|mit\s+)(\d{1,3})\s*(?:x\b|pcs?\b|st[üu]ck|pz\.?|switches?|schaltern?)",
+        r"\bx\s*(\d{1,3})\b",
+        r"\b(\d{1,3})x\b",
+    ]
+    for pat in pats:
+        m = re.search(pat, low)
+        if m:
+            n = int(m.group(1))
+            if 1 <= n <= 200:
+                return n
+    return None
+
+
+def parse_actuation_force(title: str, desc: str) -> int | None:
+    """Prefer explicitly labeled operating/actuation force; avoid grabbing minimum or bottom-out force."""
+    labeled = re.search(
+        r"(?:operating|actuation|trigger|aktivierungs|ausl[öo]se|bet[äa]tigungs)\s*(?:force|kraft)?\s*[:=]?\s*"
+        r"(?:around|approx\.?|ca\.?|rund|about)?\s*([2-9]\d)(?:\.\d)?\s*(?:±\s*\d+(?:\.\d)?)?\s*(?:gf|g|cn)\b",
+        desc,
+        re.I,
+    )
+    if labeled:
+        return int(labeled.group(1))
+    m_title = re.search(r"(?<![\d.])([2-9]\d)(?:\.\d)?\s*(?:gf|g|cn)\b", title, re.I)
+    if m_title:
+        return int(m_title.group(1))
+    return None
+
+
 def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
     low = (title + " " + blob).lower()
     tlow = title.lower()
@@ -671,13 +812,25 @@ def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
     else:
         sound = "creamy"
 
-    socket_type = "low_profile" if re.search(r"\b(low[- ]profile|profilo basso|basso profilo|choc|ks-33|ks-27|gateron low)\b", low) else "mx"
+    if re.search(r"\b(ks-33|ks-27|gateron\s+low[- ]?profile|gateron\s+a\s+profilo\s+basso|low[- ]?profile\s+silent\s+switch|switch\s+silenzioso\s+low\s+profile)\b", low):
+        socket_type = "gateron_lp"
+        keycap_stem = "mx"
+    elif re.search(r"\b(choc|kailh\s+low[- ]?profile\s+choc)\b", tlow):
+        socket_type = "kailh_choc_v1"
+        keycap_stem = "choc"
+    elif re.search(r"\blow[- ]?profile\b", tlow):
+        socket_type = "gateron_lp"
+        keycap_stem = "mx"
+    else:
+        socket_type = "mx"
+        keycap_stem = "mx"
     lubed = bool(re.search(r"\b(factory lubed|pre-lubed|prelubed|lubed|vorgeschmiert)\b", low))
 
-    # Actuation force only when the shop actually states it (the UI hides it otherwise).
-    m_force = re.search(r"(?<![\d.])([3-9]\d)\s*(?:g|gf|cn)\b", low)
-    actuation_g = int(m_force.group(1)) if m_force else None
-
+    # Actuation force only when clearly stated as operating/actuation force or in the title.
+    actuation_g = parse_actuation_force(title, blob)
+    # Only extract product-level pack_qty from title or explicit pack wording (ignore promo "Gift: 10pcs" text).
+    desc_no_gift = re.sub(r"\bgift:\s*\d+\s*pcs?\b", "", blob[:450], flags=re.I)
+    pack_qty = extract_pack_qty(title) or extract_pack_qty(desc_no_gift)
     sound_pack = detect_sound_pack(title, sw_type, sound)
 
     return {
@@ -685,14 +838,17 @@ def detect_switch_meta(title: str, blob: str) -> dict[str, Any]:
         "sound_profile": sound,
         "sound_pack": sound_pack,
         "socket_type": socket_type,
+        "keycap_stem": keycap_stem,
         "factory_lubed": lubed,
         "actuation_g": actuation_g,
+        "pack_qty": pack_qty,
     }
 
 
 def detect_keycap_meta(title: str, blob: str) -> dict[str, Any]:
     low = (title + " " + blob).lower()
     tlow = title.lower()
+    opening = low[: len(tlow) + 450]
     profile_pats = [
         ("GK7", r"\bgk7\b"),
         ("MAO", r"\bmao\b"),
@@ -710,12 +866,11 @@ def detect_keycap_meta(title: str, blob: str) -> dict[str, Any]:
         ("DSA", r"\bdsa\b"),
         ("SA", r"\bsa profile\b|\bsa\b"),
         ("OEM", r"\boem\b"),
-        ("Low-Profile", r"\blow[- ]profile\b|\blsa\b|\bchoc\b"),
+        ("Low-Profile", r"\blow[- ]profile\b|\blsa\b|\blpf\b|\bpff\b|\bchoc\b|\bmbk\b"),
         ("Cherry", r"\b(?:cherry|kirsch)\b|\bgmk\b|\bcyl\b"),
     ]
     found = next((name for name, pat in profile_pats if re.search(pat, tlow)), None)
     if not found:
-        opening = low[: len(tlow) + 400]
         found = next((name for name, pat in profile_pats if re.search(pat, opening)), None)
     profile = found or "Unspecified"
 
@@ -726,13 +881,20 @@ def detect_keycap_meta(title: str, blob: str) -> dict[str, Any]:
         material = "PC / Clear"
 
     shine_through = bool(re.search(r"\b(shine[- ]?through|backlit|pudding|retroilluminat[ioe])\b", tlow))
-    socket_type = "low_profile" if profile == "Low-Profile" else "mx"
+
+    # Separate keycap stem compatibility (MX cross stem vs Kailh Choc 2-prong) from height!
+    is_choc = bool(re.search(r"\b(kailh\s+choc|choc\s+(?:v1|switches|transparent|glow|keycaps?)|mbk)\b", opening))
+    keycap_stem = "choc" if is_choc else "mx"
+    keycap_height = "low" if (profile == "Low-Profile" or is_choc or re.search(r"\blow[- ]?profile\b|\bbasso\s+profilo\b|\bprofilo\s+basso\b", opening)) else "standard"
+    socket_type = "choc" if keycap_stem == "choc" else "mx"
 
     return {
         "profile": profile,
         "material": material,
         "shine_through": shine_through,
         "socket_type": socket_type,
+        "keycap_stem": keycap_stem,
+        "keycap_height": keycap_height,
     }
 
 
@@ -792,10 +954,16 @@ def classify_product(item: dict[str, Any]) -> str | None:
         return None
 
     # Incompatible switch technologies and non-mechanical keyboards (EN / IT / DE).
+    tags_str = " ".join(str(t) for t in (item.get("tags") or []))
+    desc_head = (item.get("description") or "")[:450]
     if re.search(
         r"\b(he|optical|ottic[oaei]|optisch\w*|tmr|magnetic[oaei]?|magnetisch\w*|inductive|actto|keychron b\d+|is0gr2)\b",
         tlow,
     ):
+        return None
+    if EC_TOKEN_RE.search(f"{title} {pt} {tags_str}"):
+        return None
+    if INCOMPAT_SWITCH_TECH_RE.search(f"{pt} {tags_str}"):
         return None
 
     # 1. Deskmats (check BEFORE artisan because 'Artisan FX' is a famous mousepad brand!)
@@ -827,8 +995,13 @@ def classify_product(item: dict[str, Any]) -> str | None:
     ):
         return "artisan"
 
-    # 6. Keycaps (check before switches & boards because "Cherry Profile Keycaps" mentions Cherry)
-    if (
+    # 6. Keycaps (check before switches & boards because "Cherry Profile Keycaps" mentions Cherry,
+    #    but NEVER steal complete keyboards whose title mentions included keycaps, e.g. "Nyfboard ... mit PBT Keycaps").
+    is_whole_keyboard_title = bool(
+        re.search(r"\b(nyfboard|tastatur|tastiera|keyboard)\b", tlow)
+        and not re.search(r"\b(keycap|keycaps|tastenkappen|copritasti|keyset)\b\s*(?:set|kit|\(|$)", tlow)
+    ) or (ptlow == "tastatur" and bool(re.search(r"\bmit\b.*\bkeycaps?\b", tlow)))
+    if not is_whole_keyboard_title and (
         re.search(r"\b(keycap|keycaps|tastenkappen|tastenkappe|copritasti|copritasto|keyset)\b", f"{title} {pt}", re.I)
         or (KEYCAP_RE.search(tlow) and not re.search(r"\b(keyboard|tastatur|tastiera|tastiere|barebone|switch|schalter)\b", tlow))
     ):
@@ -845,6 +1018,8 @@ def classify_product(item: dict[str, Any]) -> str | None:
         and not re.search(r"\b(barebone|keycap|tastenkappe|deskmat|opener|puller|film|pad|lube|tester)\b", tlow)
         and not re.search(r"\b(wireless.*keyboard|qmk/via.*keyboard|custom.*keyboard|hotswap.*keyboard)\b", tlow)
     ):
+        if INCOMPAT_SWITCH_TECH_RE.search(desc_head) or SWITCH_PART_ONLY_RE.search(f"{title} {desc_head}"):
+            return None
         return "switch"
 
     # 8. Boards / Barebone Kits / DIY Cases
@@ -855,6 +1030,9 @@ def classify_product(item: dict[str, Any]) -> str | None:
     ):
         # Case-only accessories, micropads and 40% boards cannot take a standard preview layout.
         if re.search(r"\b(case(?: kit)?$|q9\b|40%)", tlow):
+            return None
+        # Exclude solder-only, through-hole, and PCB-only DIY projects from the guided gift catalog.
+        if SOLDER_OR_INCOMPLETE_BOARD_RE.search(f"{title} {pt} {tags_str} {item.get('description') or ''}"):
             return None
         if re.search(r"\b(keyboard|tastatur|tastiera|tastiere|diy kit|kits|custom keyboard|benutzerdefinierte tastatur)\b", ptlow) or re.search(
             r"\b(keyboard|tastatur|tastiera|tastiere|barebone|diy kit|kit\b|60%|65%|75%|80%|tkl|100%|alice|keychron|monsgeek|yunzii|akko|neo\d|zoom\d|qk\d|tofu\d|lucky65|rainy75|bridge75|fruitbar|southpaw|corne|sofle|lily58)\b",
@@ -869,7 +1047,7 @@ def classify_product(item: dict[str, Any]) -> str | None:
 
 BOARD_SUBPART_VARIANT_RE = re.compile(
     r"\b(pcb|plate|battery cover|accent pack|black accent|badge|weight|foam only|protector|"
-    r"feet|gasket strip|carry case|daughterboard|wrist rest|stabilizer|screw|vorbestellung|pre-?order)\b",
+    r"feet|gasket strip|carry case|daughterboard|wrist rest|stabilizer|screw|vorbestellung|pre-?order|add-?on)\b",
     re.I,
 )
 
@@ -880,7 +1058,7 @@ KEYCAP_ADDON_STRONG_RE = re.compile(
     r"\bnumpad\b|\bdeskmat\b|\bartisans?\b|\bcable\b|\b40s?\b|\b40%|\bmacro\b|\bortho\b|child kit|\brama\b|\bhibi\b|"
     r"\bthok\b|\bsalvun\b|\brelegend\w*|\blatin\b|\bhiragana\b|\bkatakana\b|\bcolemak\b|\bcolevrak\b|\bdvorak\b|"
     r"\bspare\b|\bsleeves\b|\bswitches\b|\bsampler\b|\bligature\b|\bwhitespace\b|\bobscure\b|\bprogram\b|"
-    r"\bmac kit\b|\bsublegend\b|\bcangjie\b|\b(?:german|deutsche?|iso|international) kit\b|^\s*iso\s*$|"
+    r"^\s*mac\s*$|\bmac\s*(?:kit|add-?on)\b|\bsublegend\b|\bcangjie\b|\b(?:german|deutsche?|iso|international) kit\b|^\s*iso\s*$|"
     r"\bhobbyist\b|\bbe the (?:weeb|komrad)\b|\bcommands\b|\bcover kit\b|\bfunction row\b|\bspecialt\w*)",
     re.I,
 )
@@ -930,7 +1108,7 @@ def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> 
     fx = CURRENCY_TO_EUR.get((item.get("currency") or "EUR").upper(), 1.0)
     min_price_eur = 32.0 if cat == "board" else 14.0 if cat == "keycap" else 1.0
     # Modular sets often have only small, creatively named child kits under the cap.
-    modular = re.search(r"\b(gmk|epbt|kat|pbtfans|dcs|swg|keykobo|kkb)\b", item["title"], re.I)
+    modular = re.search(r"\b(gmk|epbt|kat|kam|pbtfans|dcs|swg|keykobo|kkb|kap|dmk|mw|milkyway|deadline)\b", item["title"], re.I)
     bare = cat == "board" and bool(BAREBONE_RE.search(item["title"]))
     valid = []
     seen_titles = set()
@@ -945,10 +1123,16 @@ def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> 
             continue
         if vtitle.lower() in ("default title", "default"):
             vtitle = "Standard"
-        if cat == "board" and re.search(r"\b(non[- ]?hot[- ]?swap|soldered|saldat[oaei])\b", vtitle, re.I):
-            continue
-        if cat == "board" and BOARD_SUBPART_VARIANT_RE.search(vtitle) and not re.search(r"\b(case\b|kit\b|barebone|assembled|keyboard)\b", vtitle, re.I):
-            continue
+        if cat == "board":
+            if re.search(r"\b(non[- ]?hot[- ]?swap|solder(?:ed|ing)?|hand[- ]?solder|saldat[oaei]|electro[- ]?capacitive)\b", vtitle, re.I):
+                continue
+            if EC_TOKEN_RE.search(vtitle) or INCOMPAT_SWITCH_TECH_RE.search(vtitle):
+                continue
+            if BOARD_SUBPART_VARIANT_RE.search(vtitle) and not re.search(r"\b(case\b|kit\b|barebone|assembled|keyboard)\b", vtitle, re.I):
+                continue
+        if cat == "switch":
+            if INCOMPAT_SWITCH_TECH_RE.search(vtitle) or EC_TOKEN_RE.search(vtitle) or SWITCH_PART_ONLY_RE.search(vtitle):
+                continue
         v_layouts: list[str] | None = None
         if cat in ("board", "keycap"):
             v_layouts = detect_variant_layouts(vtitle, is_barebone=bare)
@@ -957,7 +1141,7 @@ def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> 
         if cat == "keycap":
             if is_addon_keycap_variant(vtitle):
                 continue
-            if modular and not re.search(r"\b(base|full|complete|core)\b", vtitle, re.I):
+            if modular and not re.search(r"\b(base|full|complete|core|ansi)\b", vtitle, re.I):
                 continue
             if re.search(r"\b(?:\d{1,2}(?:\.\d+)?u|[1-5]\d[- ]key|norde|rgbY|alert kit|alt color)\b", vtitle, re.I):
                 continue
@@ -979,6 +1163,12 @@ def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> 
             entry["layouts"] = v_layouts
         valid.append(entry)
 
+    # Drop single-switch sample variants (1 switch) whenever multi-switch packs exist on the same listing.
+    if cat == "switch" and len(valid) > 1:
+        multi = [v for v in valid if (extract_pack_qty(v["label"], allow_bare_int=True) or 10) >= 5]
+        if multi:
+            valid = multi
+
     eu_only = [v for v in valid if not NON_EU_WAREHOUSE_RE.search(v["label"])]
     return eu_only or valid
 
@@ -992,20 +1182,33 @@ def enrich_option(item: dict[str, Any], option: dict[str, Any]) -> None:
             option.update(material="polycarbonate", translucent=True)
         if re.search(r"\b(?:60|65|75|80|96|100)%", label):
             option["form_factor"] = detect_form_factor(label, label)
-        if label.lower() in ("choc", "mx"):
-            option["socket_type"] = label.lower()
-            option["profile_height"] = "low" if label.lower() == "choc" else "high"
+        if label.lower() == "choc":
+            option.update(socket_type="kailh_choc_v1", keycap_stem="choc", profile_height="low")
+        elif label.lower() == "mx":
+            option.update(socket_type="mx", keycap_stem="mx", profile_height="high")
         if re.search(r"\bbare ?bones?\b", label, re.I):
             option["build_type"] = "barebone"
+        if re.search(r"\b(without\s+knob|no\s+knob|ohne\s+knopf|senza\s+manopola)\b", label, re.I):
+            option["has_knob"] = False
+        elif re.search(r"\b(knob|knopf|manopola)\b", label, re.I) and not item.get("has_knob"):
+            option["has_knob"] = True
+        if re.search(r"\b(tri[- ]?mode|dual[- ]?mode|wireless|bluetooth)\b", label, re.I):
+            if not item.get("wireless"):
+                option["wireless"] = True
+        elif re.search(r"\bwired\b", label, re.I):
+            if item.get("wireless"):
+                option["wireless"] = False
         if re.search(r"\brainy\s?75\b", item["title"], re.I) and re.search(r"\blite\b", label, re.I):
+            option["has_backlight"] = False
+        elif re.search(r"\b(no\s+rgb|non[- ]?rgb|no\s+backlight)\b", label, re.I):
             option["has_backlight"] = False
     if cat == "switch":
         kind = None
         if re.search(r"\bsilent\b", label, re.I):
             kind = "silent"
         elif item["switch_type"] != "silent":
-            for name in ("clicky", "tactile", "linear"):
-                if re.search(rf"\b{name}\b", label, re.I):
+            for name, pat in (("clicky", r"\b(?:clicky|click)\b"), ("tactile", r"\btactile\b"), ("linear", r"\blinear\b")):
+                if re.search(pat, label, re.I):
                     kind = name
                     break
             if not kind and re.search(r"\b(cherry(?:\s+mx)?|gateron|outemu|keychron|kailh)\b", item["title"], re.I):
@@ -1030,12 +1233,27 @@ def enrich_option(item: dict[str, Any], option: dict[str, Any]) -> None:
                 re.I,
             ):
                 option["sound_pack"] = opt_pack
+        v_force = re.search(r"(?<![\d.])([2-9]\d)(?:\.\d)?\s*(?:gf|g|cn)\b", label, re.I)
+        if v_force:
+            fg = int(v_force.group(1))
+            if fg != item.get("actuation_g"):
+                option["actuation_g"] = fg
+        v_qty = extract_pack_qty(label, allow_bare_int=True)
+        if v_qty and v_qty != item.get("pack_qty"):
+            option["pack_qty"] = v_qty
     if cat == "keycap":
         size = re.search(r"\b(?:60|65|75)%", label) or re.search(r"\b(?:60|65|75)% keycap", item["title"], re.I)
         if size:
-            option["form_factor"] = size.group()[:3]
+            sz = size.group()[:3]
+            option["form_factor"] = sz
+            option["supported_form_factors"] = [sz]
         elif re.search(r"\b82-key\b", item["title"], re.I):
             option["form_factor"] = "75%"
+            option["supported_form_factors"] = ["60%", "65%", "75%"]
+        elif re.search(r"\btkl\s+base\b", label, re.I):
+            option["supported_form_factors"] = ["60%", "65%", "75%", "TKL (80%)"]
+        elif re.search(r"\btiny\s+base\b", label, re.I):
+            option["supported_form_factors"] = ["60%", "65%"]
         profile = detect_keycap_meta(label, label)["profile"]
         if profile not in ("Unspecified", item["profile"]):
             option["profile"] = profile
@@ -1124,7 +1342,7 @@ def main() -> None:
                 continue
 
             blob = f"{title} {item.get('product_type', '')} {' '.join(item.get('tags') or [])} {item.get('description', '')}"
-            layouts = detect_layouts(title, blob, cat, item.get("vendor_id", ""))
+            layouts = detect_layouts(title, blob, cat, item.get("vendor_id", ""), item.get("tags"))
             if cat in ("board", "keycap"):
                 kept = []
                 for v in valid_variants:
@@ -1193,18 +1411,33 @@ def main() -> None:
                 if re.search(r"\b(?:iso/ansi|ansi/iso|ansi und iso)\b", blob, re.I):
                     rec["iso_physical"] = True
             elif cat == "artisan":
-                rec["socket_type"] = "low_profile" if re.search("low profile", title, re.I) else "mx"
+                is_choc_art = bool(re.search(r"\bchoc\b", title, re.I))
+                rec["socket_type"] = "choc" if is_choc_art else "mx"
+                rec["keycap_stem"] = "choc" if is_choc_art else "mx"
             elif cat == "wrist_rest":
                 rec["form_factor"] = detect_form_factor(title, blob)
 
-            if cat in ("switch", "keycap") and re.search(r"\b(choc|mbk)\b", title, re.I):
-                rec["socket_type"] = "choc"
             for v in valid_variants:
                 enrich_option(rec, v)
                 if not v["image"]:
                     del v["image"]
-            if cat == "switch" and len({v.get("switch_type", rec["switch_type"]) for v in valid_variants}) > 1:
-                rec["actuation_g"] = None  # one force from the description cannot describe a whole range
+            if cat == "switch":
+                var_types = {v.get("switch_type", rec["switch_type"]) for v in valid_variants}
+                var_forces = {v.get("actuation_g", rec["actuation_g"]) for v in valid_variants}
+                if len(var_types) > 1 or (len(var_forces) > 1 and not all("actuation_g" in v for v in valid_variants)):
+                    rec["actuation_g"] = None  # one force from the description cannot describe a whole range
+                if all("pack_qty" in v for v in valid_variants):
+                    rec["pack_qty"] = None
+            if cat == "board":
+                # Keep board-level wireless/has_knob aligned when every surviving variant overrides it
+                if all("wireless" in v for v in valid_variants) and len({v["wireless"] for v in valid_variants}) == 1:
+                    rec["wireless"] = valid_variants[0]["wireless"]
+                    for v in valid_variants:
+                        v.pop("wireless", None)
+                if all("has_knob" in v for v in valid_variants) and len({v["has_knob"] for v in valid_variants}) == 1:
+                    rec["has_knob"] = valid_variants[0]["has_knob"]
+                    for v in valid_variants:
+                        v.pop("has_knob", None)
 
             # NB: free-text shop descriptions are deliberately NOT exported (the UI never shows them and
             # they are the most likely place for a price to sneak into the public catalog).

@@ -46,7 +46,7 @@ export function resolveBoardArchetype(board) {
   if (/\b(?:ql75|ql108|typewriter)\b/i.test(title)) return "typewriter";
   if (board.form_factor === "Alice / Split") return "alice_ergo";
   if (board.translucent || board.mount_style === "sandwich") return "sandwich_ice";
-  if (/\b(?:lcd|al80|if99|b98\s*pro)\b/i.test(title)) return "lcd_wedge";
+  if (/\b(?:lcd|al80|if99)\b/i.test(title)) return "lcd_wedge";
   if (board.profile_height === "low") return "low_slim";
   if (/\bheart\b/i.test(title) && /yunzii/i.test(title)) return "gasket_heart";
   return "high_wedge";
@@ -663,20 +663,22 @@ export class KeyboardPreview3D {
     const raycaster = new this.THREE.Raycaster();
     const pointerNdc = new this.THREE.Vector2();
 
-    const hitKeyAt = (clientX, clientY) => {
-      if (!this.pickMeshes.length || !this.active || this.contextLost) return;
+    const pickKeyAt = (clientX, clientY) => {
+      if (!this.pickMeshes.length || !this.active || this.contextLost) return null;
       const rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
+      if (!rect.width || !rect.height) return null;
       pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, this.camera);
       const hits = raycaster.intersectObjects(this.pickMeshes, false);
-      if (hits.length) {
-        const entry = hits[0].object.userData.keyEntry;
-        if (entry) {
-          this._pressKeyEntry(entry);
-          this.onKeyTrigger?.(entry.kind, entry.id);
-        }
+      return hits.length ? hits[0].object.userData.keyEntry || null : null;
+    };
+
+    const hitKeyAt = (clientX, clientY) => {
+      const entry = pickKeyAt(clientX, clientY);
+      if (entry) {
+        this._pressKeyEntry(entry);
+        this.onKeyTrigger?.(entry.kind, entry.id);
       }
     };
 
@@ -747,7 +749,10 @@ export class KeyboardPreview3D {
       { passive: false }
     );
 
-    listen("dblclick", () => this.applyPreset("angle"));
+    // Only reset camera on double-clicking empty canvas space so rapid key taps never undo zoom/angle (L3).
+    listen("dblclick", (e) => {
+      if (!pickKeyAt(e.clientX, e.clientY)) this.applyPreset("angle");
+    });
     listen("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       switch (e.key) {

@@ -113,8 +113,18 @@ def main() -> None:
                 check_palette(v["palette"], it["id"])
             if it["vendor_id"] in SHOPIFY:
                 assert re.fullmatch(r"[0-9]+", v.get("shopify_id", "")), f"Missing Shopify variant on {it['id']}"
-            if it["category"] in {"board", "switch", "keycap", "artisan"}:
-                assert v.get("socket_type", it["socket_type"]) in {"mx", "low_profile", "choc"}, it["id"]
+            if it["category"] == "board":
+                assert v.get("socket_type", it["socket_type"]) in {
+                    "mx", "gateron_lp", "gateron_lp_3", "kailh_lp_pom", "kailh_choc_v1", "low_profile_unknown"
+                }, f"Bad board socket_type on {it['id']}"
+                assert v.get("keycap_stem", it.get("keycap_stem")) in {"mx", "choc"}, f"Bad board keycap_stem on {it['id']}"
+            elif it["category"] == "switch":
+                assert v.get("socket_type", it["socket_type"]) in {"mx", "gateron_lp", "kailh_choc_v1"}, f"Bad switch socket_type on {it['id']}"
+                assert v.get("keycap_stem", it.get("keycap_stem")) in {"mx", "choc"}, f"Bad switch keycap_stem on {it['id']}"
+            elif it["category"] in {"keycap", "artisan"}:
+                assert v.get("keycap_stem", it.get("keycap_stem")) in {"mx", "choc"}, f"Bad keycap_stem on {it['id']}"
+                if it["category"] == "keycap":
+                    assert it.get("keycap_height") in {"standard", "low"}, f"Bad keycap_height on {it['id']}"
             if it["category"] == "artisan":
                 assert not NON_ESC_SIZE.search(v["label"] + " " + it["title"]), f"Wrong Esc size on {it['id']}"
             if it["category"] == "switch":
@@ -157,12 +167,19 @@ def main() -> None:
                     assert lay in ("ANSI", "ISO-IT"), f"bad variant layout {lay} on {it['id']}"
         if cat == "board":
             assert it.get("led_orientation") in {"south", "north", "unspecified"}, f"Bad led_orientation on {it['id']}"
+            assert it.get("has_backlight") in {True, False, None}, f"Bad has_backlight on {it['id']}"
             for v in it["variants"]:
-                assert not re.search(r"\bnon[- ]?hot[- ]?swap\b", v["label"], re.I), f"Non-hotswap board leaked: {it['title']} / {v['label']}"
+                assert not re.search(r"\b(non[- ]?hot[- ]?swap|solder(?:ed|ing)?|hand[- ]?solder|electro[- ]?capacitive)\b", v["label"], re.I), (
+                    f"Non-hotswap/solder/EC board leaked: {it['title']} / {v['label']}"
+                )
         if cat == "switch":
-            assert not re.search(r"\b(optical|ottic[oaei]|optisch\w*|magnetic[oaei]?|magnetisch\w*|hall[- ]?effect)\b", it["title"], re.I), (
-                f"Non-MX optical/magnetic switch leaked: {it['title']}"
+            assert not re.search(r"\b(optical|ottic[oaei]|optisch\w*|magnetic[oaei]?|magnetisch\w*|hall[- ]?effect|electro[- ]?capacitive|sliders?|dampeners?|domes?)\b", it["title"], re.I), (
+                f"Incompatible/part-only switch leaked: {it['title']}"
             )
+            for v in it["variants"]:
+                assert not re.search(r"\b(he|hall[- ]?effect|ec|electro[- ]?capacitive|domes?|sliders?)\b|^\s*(?:stem|top|bottom)\s*-", v["label"], re.I), (
+                    f"Incompatible/part-only switch variant leaked: {it['title']} / {v['label']}"
+                )
             if "cherry switch" in it["title"].lower():
                 for v in it["variants"]:
                     if "blue" in v["label"].lower():
@@ -210,8 +227,8 @@ def main() -> None:
         x for x in items if x["category"] == "keycap" and ("ISO-IT" in x["layouts"] or x.get("iso_physical"))
     ]
     assert len(iso_physical) >= 15, "Too few physical ISO sets"
-    for socket in ("mx", "low_profile"):
-        assert any(x["socket_type"] == socket for x in iso_keycaps), f"No Italian keycaps for {socket}"
+    for height in ("standard", "low"):
+        assert any(x.get("keycap_height") == height for x in iso_keycaps), f"No Italian {height}-height keycaps"
     assert len(barebones) >= 20, f"Too few barebone kits: {len(barebones)}"
     assert len(sandwich_or_ice) >= 15, f"Too few sandwich/translucent boards: {len(sandwich_or_ice)}"
     assert len(cute_cat_bear) >= 40, f"Too few cute/cat/bear items: {len(cute_cat_bear)}"
@@ -223,6 +240,57 @@ def main() -> None:
     assert led_counts["south"] >= 100 and led_counts["north"] >= 5, f"Unexpected LED counts: {led_counts}"
     for st in ("linear", "tactile", "silent", "clicky"):
         assert sw_types[st] >= 5, f"Too few {st} switches: {sw_types[st]}"
+
+    # 3b. Real-product regression fixtures (Astra 6.3 findings H1-H4, M6-M8)
+    by_title = lambda needle: [x for x in items if needle.lower() in x["title"].lower()]
+    for banned in (
+        "Naevies & Raeds", "Naevies EC", "WS MM Switch", "GEON SWITCH SLIDERS", "Deskeys Gasket Switch Dampeners",
+        "Nyfboard", "TAI-HAO PINE GREEN", "ZASHIKI WARASHI", "KAP WOB", "Deadline AirG",
+        "Kei v2", "Viendi 8L", "Donegal-C", "Halcyon Corne", "Halcyon Elora", "Halcyon Kyria",
+        "Halcyon Lily58", "Halcyon Ferris", "Basketweave-S", "Sesame Ergo", "REVERB Kit",
+    ):
+        assert not by_title(banned), f"Excluded product leaked back into catalog: {banned}"
+
+    hygge = by_title("Tai-Hao Hygge")
+    assert hygge and all(x["layouts"] == ["ISO-IT"] for x in hygge), f"Foreign Tai-Hao Hygge leaked: {hygge}"
+    noire = by_title("GMK CYL Noire R2")
+    assert noire and all(
+        "Full / 96%" not in (v.get("supported_form_factors") or []) for v in noire[0]["variants"] if "tkl" in v["label"].lower()
+    ), "GMK Noire TKL Base must exclude Full / 96%"
+    air75_v3 = by_title("AIR75 V3")
+    assert air75_v3 and air75_v3[0]["socket_type"] == "gateron_lp_3", "Air75 V3 must use gateron_lp_3 socket"
+    ks33 = by_title("Gateron KS-33")
+    assert ks33 and all(x["socket_type"] == "gateron_lp" and x["keycap_stem"] == "mx" for x in ks33), "KS-33 must be gateron_lp / mx"
+    wrk = by_title("Work Louder Wrk. Keycaps")
+    assert wrk and wrk[0]["keycap_stem"] == "choc", "Work Louder Wrk. Keycaps must have choc stem"
+    for mx_lp_cap in ("MONOKEI Series 2 Keycaps", "LPF Glow"):
+        hits = by_title(mx_lp_cap)
+        assert hits and hits[0]["keycap_stem"] == "mx" and hits[0]["keycap_height"] == "low", f"{mx_lp_cap} must be mx low-profile"
+    q1_bare = by_title("Keychron Q1 Barebone")
+    assert q1_bare and q1_bare[0]["has_knob"] is False, "Keychron Q1 Without Knob must not report has_knob=True"
+    v1_8k = by_title("Keychron V1 8K")
+    assert v1_8k and all(x["wireless"] is False for x in v1_8k), "Keychron V1 8K Wired must not report wireless=True"
+    neo_ergo = by_title("Neo Ergo")
+    assert neo_ergo and any(v.get("wireless") is False for v in neo_ergo[0]["variants"] if "wired" in v["label"].lower()), "Neo Ergo wired variant must have wireless=False"
+    mod007 = by_title("MOD 007 V3 DIY Kit")
+    assert mod007 and mod007[0]["has_backlight"] is False, "MOD 007 V3 no-RGB PCB must report has_backlight=False"
+    m6 = by_title("MonsGeek M6")
+    assert m6 and m6[0]["form_factor"] == "Alice / Split", "MonsGeek M6 must be Alice / Split"
+    tofu_jr = by_title("TOFU Jr")
+    assert tofu_jr and tofu_jr[0]["material"] == "aluminum" and tofu_jr[0]["translucent"] is False, "TOFU Jr must be aluminum, not polycarbonate"
+    b98 = by_title("YUNZII B98 PRO")
+    assert b98 and b98[0]["has_knob"] is True, "YUNZII B98 PRO must report has_knob=True"
+    milk_v2 = by_title("YUNZII Milk V2")
+    assert milk_v2 and milk_v2[0]["actuation_g"] == 40 and milk_v2[0]["variants"][0].get("pack_qty") == 35, "Milk V2 force/pack_qty mismatch"
+    cocoa = by_title("YUNZII Cocoa Cream")
+    assert cocoa and all(x["actuation_g"] == 50 for x in cocoa), "Cocoa Cream force mismatch"
+    tourmaline = by_title("Tourmaline Blue Cyan")
+    assert tourmaline and any(v.get("actuation_g") == 55 for v in tourmaline[0]["variants"] if "55g" in v["label"]), "Tourmaline 55g variant force mismatch"
+    akko_pack = by_title("Akko Switch Pack")
+    assert akko_pack and all(
+        v.get("switch_type") == "clicky" and v.get("sound_pack") == "mx_blue"
+        for v in akko_pack[0]["variants"] if "click" in v["label"].lower()
+    ), "Akko Click variant must resolve to clicky / mx_blue"
 
     # 4. Verify required static files exist
     for rel in (

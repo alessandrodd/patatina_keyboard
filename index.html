@@ -290,7 +290,17 @@
             </div>
 
             <div id="compatBanner" class="compat-banner" role="status" aria-live="polite" hidden></div>
+            <div id="stageEndSentinel" aria-hidden="true"></div>
           </section>
+
+          <!-- Shared-build protection banner (shown when opening a #build= link over an existing saved build) -->
+          <div id="importedBuildBanner" class="imported-banner" role="region" aria-label="Shared build notice" hidden>
+            <p class="imported-banner-text">Viewing a shared build — your own saved build is still safe.</p>
+            <div class="imported-banner-actions">
+              <button type="button" class="btn-secondary btn-sm" id="restoreSavedBuildBtn">Restore my build</button>
+              <button type="button" class="btn-primary-sm" id="adoptSharedBuildBtn">Use this build</button>
+            </div>
+          </div>
 
           <!-- Desktop Inline Build Summary Card (stays right under the sticky preview) -->
           <section class="desktop-build-card" id="desktopBuildCard" aria-label="Your current build">
@@ -479,6 +489,7 @@ Qui hai tutte le opzioni che vuoi: quando hai scelto premi "Send on WhatsApp" e 
           <div class="note-label" id="detailVariantLabel">Option</div>
           <div class="detail-variant-chips" id="detailVariantChips"></div>
           <select class="variant-select" id="detailVariantSelect" aria-labelledby="detailVariantLabel" hidden></select>
+          <div class="detail-single-option" id="detailSingleOption" hidden></div>
         </div>
 
         <div class="detail-sound-row" id="detailSoundRow" hidden>
@@ -497,6 +508,7 @@ Qui hai tutte le opzioni che vuoi: quando hai scelto premi "Send on WhatsApp" e 
         <p class="detail-sound-note" id="detailSoundNote" hidden></p>
 
         <div class="detail-actions">
+          <div class="detail-selected-summary" id="detailSelectedSummary" hidden></div>
           <button type="button" class="btn-primary-full" id="detailChooseBtn">Choose this part</button>
         </div>
       </div>
@@ -507,7 +519,7 @@ Qui hai tutte le opzioni che vuoi: quando hai scelto premi "Send on WhatsApp" e 
       <div class="modal-card">
         <button class="modal-close" id="closeFinishModalBtn" type="button" aria-label="Close">×</button>
         <h2 id="finishModalTitle" tabindex="-1">Your build is ready</h2>
-        <p class="modal-lead">
+        <p class="modal-lead" id="finishModalLead">
           Check your picks, add a note if you want, and send the list on WhatsApp.
         </p>
 

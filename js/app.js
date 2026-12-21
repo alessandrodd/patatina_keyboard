@@ -118,6 +118,8 @@ const appState = {
   customNote: "",
   cardVariant: new Map(),
   stockDateText: "",
+  importedBuildBackup: null,
+  unavailableNotices: [],
 };
 
 const sound = new SwitchSoundEngine();
@@ -246,7 +248,71 @@ function pickVariantLabel(item, layout, preferred) {
   return pool[0]?.label || item.variants?.[0]?.label || "Standard";
 }
 
-const SOCKET_NAMES = { mx: "MX", low_profile: "low-profile", choc: "Choc" };
+const SOCKET_NAMES = {
+  mx: "MX",
+  gateron_lp: "Gateron Low-Profile",
+  gateron_lp_3: "Gateron LP 3.0 (Nano)",
+  kailh_lp_pom: "Kailh Low-Profile POM",
+  kailh_choc_v1: "Kailh Choc V1",
+  low_profile_unknown: "low-profile (check fit)",
+  low_profile: "low-profile",
+  choc: "Choc",
+};
+
+const BOARD_KEY_COUNTS = {
+  "60%": 64,
+  "65%": 70,
+  "75%": 84,
+  "TKL (80%)": 88,
+  "Full / 96%": 108,
+  "Alice / Split": 70,
+};
+
+function computeSwitchPacks(board, sw) {
+  if (!sw) return null;
+  const packQty = Number.isInteger(sw.pack_qty) && sw.pack_qty > 0 ? sw.pack_qty : null;
+  const neededKeys = board?.form_factor ? (BOARD_KEY_COUNTS[board.form_factor] || 84) : null;
+  const packsNeeded = packQty && neededKeys ? Math.max(1, Math.ceil(neededKeys / packQty)) : null;
+  return {
+    packQty,
+    neededKeys,
+    packsNeeded,
+    totalSwitches: packsNeeded && packQty ? packsNeeded * packQty : null,
+  };
+}
+
+function keycapCoversFormFactor(kc, formFactor) {
+  if (!kc || !formFactor) return true;
+  if (Array.isArray(kc.supported_form_factors) && kc.supported_form_factors.length) {
+    return kc.supported_form_factors.includes(formFactor);
+  }
+  if (kc.form_factor) return kc.form_factor === formFactor;
+  return true;
+}
+
+function keycapCoverageLabel(kc) {
+  const sff = kc?.supported_form_factors;
+  if (Array.isArray(sff) && sff.length) {
+    if (sff.length === 1) return sff[0];
+    if (sff.includes("TKL (80%)") && !sff.includes("Full / 96%")) return "Up to TKL";
+    if (sff.includes("75%") && !sff.includes("TKL (80%)")) return "Up to 75%";
+    if (sff.includes("65%") && !sff.includes("75%")) return "60–65%";
+    return sff.join(" / ");
+  }
+  return kc?.form_factor || "";
+}
+
+function hasMaterialSwitchVariants(item, options) {
+  if (item.category !== "switch" || options.length <= 1) return false;
+  const resolved = options.map((v) => resolveOption(item, v.label));
+  const distinct = (fn) => new Set(resolved.map(fn)).size > 1;
+  return (
+    distinct((r) => r.switch_type) ||
+    distinct((r) => r.sound_pack) ||
+    distinct((r) => r.actuation_g) ||
+    distinct((r) => r.pack_qty)
+  );
+}
 
 function resolveOption(item, variantLabel) {
   const option = item.variants.find((v) => v.label === variantLabel) || item.variants[0];
@@ -302,44 +368,108 @@ function youtubeSoundTestUrl(item, variantLabel = "") {
 
 function isCompatible(item, board) {
   if (!item.layouts.includes(appState.layoutMode)) return false;
-  if (board && item.category === "keycap" && item.form_factor && item.form_factor !== board.form_factor) return false;
-  return item.category === "board" || !board || !item.socket_type || item.socket_type === board.socket_type;
+  if (item.category === "board" || !board) return true;
+  if (item.category === "switch") {
+    if (board.socket_type === "low_profile_unknown") return false;
+    return !item.socket_type || item.socket_type === board.socket_type;
+  }
+  if (item.category === "keycap") {
+    if (!keycapCoversFormFactor(item, board.form_factor)) return false;
+    const boardStem = board.keycap_stem || (board.socket_type === "kailh_choc_v1" ? "choc" : "mx");
+    const capStem = item.keycap_stem || (item.socket_type === "choc" ? "choc" : "mx");
+    if (boardStem !== capStem) return false;
+    if (board.profile_height === "low" && boardStem === "mx" && item.keycap_height !== "low") return false;
+    return true;
+  }
+  if (item.category === "artisan") {
+    const boardStem = board.keycap_stem || (board.socket_type === "kailh_choc_v1" ? "choc" : "mx");
+    const artStem = item.keycap_stem || (item.socket_type === "choc" ? "choc" : "mx");
+    return boardStem === artStem;
+  }
+  return true;
+}
+
+function evaluateBuild() {
+  const layout = appState.layoutMode;
+  const pickedSlots = SLOT_IDS.filter((s) => appState.selection[s]);
+  const missingCore = CORE_SLOTS.filter((s) => !appState.selection[s]);
+  const board = getSelectedItem("board")?.item || null;
+  const sw = getSelectedItem("switch")?.item || null;
+  const kc = getSelectedItem("keycap")?.item || null;
+  const artisan = getSelectedItem("artisan")?.item || null;
+  const socket = (t) => SOCKET_NAMES[t] || t || "unknown";
+
+  const hardIssues = [];
+  const advisories = [...appState.unavailableNotices];
+
+  if (board && !board.layouts.includes(layout)) {
+    hardIssues.push(`Your board option supports ${board.layouts.join("/")} only — pick a ${layout} board or switch layout.`);
+  }
+  if (kc && !kc.layouts.includes(layout)) {
+    hardIssues.push(`Your keycap option supports ${kc.layouts.join("/")} only and lacks ${layout} legends.`);
+  }
+  if (board && kc && !keycapCoversFormFactor(kc, board.form_factor)) {
+    const cov = keycapCoverageLabel(kc) || "compact";
+    hardIssues.push(`The ${cov} keycap kit does not cover your ${board.form_factor} board.`);
+  }
+  if (board && sw) {
+    if (board.socket_type === "low_profile_unknown") {
+      hardIssues.push("This low-profile board's switch footprint could not be confirmed automatically — check the shop listing before ordering switches.");
+    } else if (board.socket_type !== sw.socket_type) {
+      hardIssues.push(`Switch mismatch: the board uses ${socket(board.socket_type)} sockets, these switches are ${socket(sw.socket_type)}.`);
+    }
+  }
+  if (board && kc) {
+    const boardStem = board.keycap_stem || (board.socket_type === "kailh_choc_v1" ? "choc" : "mx");
+    const capStem = kc.keycap_stem || (kc.socket_type === "choc" ? "choc" : "mx");
+    if (boardStem !== capStem) {
+      hardIssues.push(`Keycap stem mismatch: the board uses ${socket(boardStem)} stems, these keycaps fit ${socket(capStem)} stems.`);
+    } else if (board.profile_height === "low" && boardStem === "mx" && kc.keycap_height !== "low") {
+      hardIssues.push("Tall standard-height keycaps can hit the plate on a low-profile board — pick a Low-Profile keycap set.");
+    }
+  }
+  if (board && artisan) {
+    const boardStem = board.keycap_stem || (board.socket_type === "kailh_choc_v1" ? "choc" : "mx");
+    const artStem = artisan.keycap_stem || (artisan.socket_type === "choc" ? "choc" : "mx");
+    if (boardStem !== artStem) {
+      hardIssues.push("The artisan Esc key and board use different switch stems.");
+    }
+  }
+
+  // Non-blocking advisory tips
+  if (board?.led_orientation === "north" && board.socket_type === "mx" && kc?.profile === "Cherry") {
+    advisories.push("North-facing switch orientation with Cherry-profile keycaps: middle-row keys can occasionally rub unless paired with long-pole switches (MOA, OEM, XDA or SA avoid this).");
+  }
+  if (board?.led_orientation === "south" && board.has_backlight === true && kc?.shine_through) {
+    advisories.push("South-facing LEDs make top-legend shine-through keycaps dimmer than on a north-facing board (they still fit fine).");
+  }
+  if (board && sw) {
+    const pack = computeSwitchPacks(board, sw);
+    if (pack?.packsNeeded > 1) {
+      advisories.push(`Your ${board.form_factor} board needs ~${pack.neededKeys} switches — order ${pack.packsNeeded} × ${pack.packQty}-piece packs (${pack.totalSwitches} total).`);
+    } else if (!pack?.packQty) {
+      advisories.push(`Verify the switch pack quantity on the shop page for your ${board.form_factor} board (~${pack.neededKeys} keys).`);
+    }
+  }
+
+  let status = "ready";
+  if (pickedSlots.length === 0) status = "empty";
+  else if (hardIssues.length > 0) status = "mismatch";
+  else if (missingCore.length > 0) status = "incomplete";
+
+  return {
+    pickedSlots,
+    corePicked: CORE_SLOTS.length - missingCore.length,
+    missingCore,
+    hardIssues,
+    advisories,
+    status,
+  };
 }
 
 function getCompatWarnings() {
-  const warnings = [];
-  const layout = appState.layoutMode;
-  const board = getSelectedItem("board")?.item;
-  const sw = getSelectedItem("switch")?.item;
-  const kc = getSelectedItem("keycap")?.item;
-  const socket = (t) => SOCKET_NAMES[t] || t || "unknown";
-
-  if (board && !board.layouts.includes(layout)) {
-    warnings.push(`Your board option supports ${board.layouts.join("/")} only. Choose a ${layout} board.`);
-  }
-  if (kc && !kc.layouts.includes(layout)) {
-    warnings.push(`Your keycap option may lack ${layout} legends.`);
-  }
-  if (board && kc?.form_factor && kc.form_factor !== board.form_factor) {
-    warnings.push(`The ${kc.form_factor} keycap kit may not cover your ${board.form_factor} board.`);
-  }
-  const artisan = getSelectedItem("artisan")?.item;
-  if (board && artisan && board.socket_type !== artisan.socket_type) {
-    warnings.push("The artisan key and board use different switch profiles.");
-  }
-  if (board && sw && board.socket_type !== sw.socket_type) {
-    warnings.push(`Switch mismatch: the board takes ${socket(board.socket_type)} switches, these are ${socket(sw.socket_type)}.`);
-  }
-  if (board && kc && board.socket_type !== kc.socket_type) {
-    warnings.push(`Keycap mismatch: the board is ${socket(board.socket_type)}, the keycaps are ${socket(kc.socket_type)}.`);
-  }
-  if (board?.led_orientation === "north" && board.socket_type === "mx" && kc?.profile === "Cherry") {
-    warnings.push("North-facing switch orientation with Cherry-profile keycaps: middle-row keys can occasionally rub unless paired with long-pole switches (MOA, OEM, XDA or SA avoid this).");
-  }
-  if (board?.led_orientation === "south" && board.has_backlight !== false && kc?.shine_through) {
-    warnings.push("South-facing LEDs make top-legend shine-through keycaps dimmer than on a north-facing board (they still fit fine).");
-  }
-  return warnings;
+  const ev = evaluateBuild();
+  return [...ev.hardIssues, ...ev.advisories];
 }
 
 function inferVariantTint(variantLabel) {
@@ -367,29 +497,54 @@ function inferVariantTint(variantLabel) {
   return null;
 }
 
-function sanitizeSelection(raw, layout) {
+function sanitizeSelection(raw, layout, trackUnavailable = false) {
   const clean = {};
-  if (!raw || typeof raw !== "object") return clean;
+  const unavailable = [];
+  if (!raw || typeof raw !== "object") return { clean, unavailable };
   for (const slot of SLOT_IDS) {
     const val = raw[slot];
     if (!val || typeof val.id !== "string") continue;
     const item = appState.itemsById.get(val.id);
-    if (!item || item.category !== slot) continue;
+    if (!item || item.category !== slot) {
+      if (trackUnavailable) unavailable.push(`A previously saved ${SLOT_LABELS[slot].toLowerCase()} option is no longer available — please choose another.`);
+      continue;
+    }
     const label = typeof val.variantLabel === "string" ? val.variantLabel : "";
     const exists = (item.variants || []).some((v) => v.label === label);
+    if (!exists && label) {
+      // Do not silently substitute a different variant if the saved one sold out / disappeared.
+      if (trackUnavailable) {
+        unavailable.push(`Your saved option “${label}” for ${item.title} is no longer available — please pick another option.`);
+      }
+      continue;
+    }
     clean[slot] = { id: item.id, variantLabel: exists ? label : pickVariantLabel(item, layout, "") };
   }
-  return clean;
+  return { clean, unavailable };
 }
 
-function applyRestoredState(parsed) {
+function applyRestoredState(parsed, trackUnavailable = true) {
   if (LAYOUTS.includes(parsed.layoutMode)) appState.layoutMode = parsed.layoutMode;
-  const selection = sanitizeSelection(parsed.selection, appState.layoutMode);
-  for (const slot of SLOT_IDS) appState.selection[slot] = selection[slot] || null;
+  const { clean, unavailable } = sanitizeSelection(parsed.selection, appState.layoutMode, trackUnavailable);
+  for (const slot of SLOT_IDS) appState.selection[slot] = clean[slot] || null;
   appState.customNote = cleanNote(parsed.customNote);
+  appState.unavailableNotices = unavailable;
+}
+
+function readLocalState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 function saveStateLocal() {
+  // Never overwrite the user's saved build automatically while merely previewing a shared link.
+  if (appState.importedBuildBackup) return;
   try {
     const payload = {
       layoutMode: appState.layoutMode,
@@ -402,18 +557,35 @@ function saveStateLocal() {
   }
 }
 
+function renderImportedBanner() {
+  const banner = document.getElementById("importedBuildBanner");
+  if (!banner) return;
+  banner.hidden = !appState.importedBuildBackup;
+}
+
 function loadStateFromHashOrLocal() {
+  const existingLocal = readLocalState();
+  const hasExistingLocal = Boolean(
+    existingLocal &&
+    (SLOT_IDS.some((slot) => existingLocal.selection?.[slot]) || cleanNote(existingLocal.customNote).trim())
+  );
+
   if (window.location.hash.startsWith("#build=")) {
     try {
       const encoded = window.location.hash.slice("#build=".length);
       const parsed = JSON.parse(fromBase64Url(encoded));
-      if (LAYOUTS.includes(parsed?.l) && Object.keys(sanitizeSelection(parsed.s, parsed.l)).length) {
+      const { clean } = sanitizeSelection(parsed?.s, parsed?.l, false);
+      if (LAYOUTS.includes(parsed?.l) && Object.keys(clean).length) {
+        if (hasExistingLocal) {
+          // Protect existing saved build & personal note until the user explicitly adopts or restores!
+          appState.importedBuildBackup = existingLocal;
+        }
         applyRestoredState({
           layoutMode: parsed.l,
           selection: parsed.s,
-          customNote: typeof parsed.n === "string" ? parsed.n : appState.customNote,
+          customNote: typeof parsed.n === "string" ? parsed.n : "",
         });
-        saveStateLocal();
+        if (!hasExistingLocal) saveStateLocal();
         history.replaceState(null, "", window.location.pathname + window.location.search);
         return true;
       }
@@ -421,16 +593,9 @@ function loadStateFromHashOrLocal() {
       // fall through
     }
   }
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return false;
-    applyRestoredState(parsed);
-    return SLOT_IDS.some((slot) => appState.selection[slot]);
-  } catch {
-    return false;
-  }
+  if (!existingLocal) return false;
+  applyRestoredState(existingLocal);
+  return SLOT_IDS.some((slot) => appState.selection[slot]);
 }
 
 function encodeShareUrl() {
@@ -469,13 +634,26 @@ function buildWhatsAppMessage(mode = "full") {
     const { item, variantLabel } = sel;
     const title = mode === "minimal" ? shorten(item.title) : item.title;
     const option = optionText(variantLabel);
+    let qtyNote = "";
+    if (slot === "switch") {
+      const pack = computeSwitchPacks(board?.item, item);
+      if (pack?.packsNeeded && pack.packQty) {
+        qtyNote = pack.packsNeeded > 1
+          ? ` — ${pack.packsNeeded}× conf. da ${pack.packQty} pz (${pack.totalSwitches} switch per ${board.item.form_factor})`
+          : ` — 1 conf. da ${pack.packQty} pz`;
+      } else if (pack?.packQty) {
+        qtyNote = ` — conf. da ${pack.packQty} pz (verifica quanti ne servono)`;
+      } else {
+        qtyNote = ` — verifica quantità switch`;
+      }
+    }
     if (mode === "full") {
-      lines.push(`${slotEmoji[slot]} ${WHATSAPP_SLOT_LABELS[slot]}: ${title}${option ? ` (${option})` : ""}`);
+      lines.push(`${slotEmoji[slot]} ${WHATSAPP_SLOT_LABELS[slot]}: ${title}${option ? ` (${option})` : ""}${qtyNote}`);
       lines.push(`   Negozio: ${item.vendor} (${item.country})`);
       lines.push(`   Link: ${item.url}`);
       lines.push("");
     } else {
-      lines.push(`${slotEmoji[slot]} ${title}${option ? ` (${option})` : ""}${mode === "compact" ? ` — ${item.vendor}` : ""}`);
+      lines.push(`${slotEmoji[slot]} ${title}${option ? ` (${option})` : ""}${qtyNote}${mode === "compact" ? ` — ${item.vendor}` : ""}`);
       lines.push(item.url);
     }
   }
@@ -695,14 +873,18 @@ function renderStage() {
   if (!moodWrap.hidden) renderMoodboard(moodWrap);
 
   const warnBox = document.getElementById("compatBanner");
-  const warnings = getCompatWarnings();
+  const ev = evaluateBuild();
+  const warnings = [...ev.hardIssues, ...ev.advisories];
   if (warnings.length) {
     warnBox.hidden = false;
-    warnBox.innerHTML = `<strong>Heads-up:</strong> ${warnings.map(escHtml).join(" ")}`;
+    warnBox.classList.toggle("is-error", ev.hardIssues.length > 0);
+    warnBox.innerHTML = `<strong>${ev.hardIssues.length ? "Compatibility check:" : "Heads-up:"}</strong> ${warnings.map(escHtml).join(" ")}`;
   } else {
     warnBox.hidden = true;
+    warnBox.classList.remove("is-error");
   }
 
+  renderImportedBanner();
   renderBuildSummary();
 }
 
@@ -737,25 +919,31 @@ function renderMoodboard(container) {
 }
 
 function getNextStepGuidance() {
-  const pickedSlots = SLOT_IDS.filter((s) => appState.selection[s]);
-  const corePicked = CORE_SLOTS.filter((s) => appState.selection[s]).length;
-  const missingCore = CORE_SLOTS.find((s) => !appState.selection[s]);
+  const ev = evaluateBuild();
+  const { pickedSlots, corePicked, missingCore, hardIssues, status } = ev;
 
-  if (pickedSlots.length === 0) {
-    return { pickedSlots, corePicked, action: "none", label: "Choose a board to start", isFinish: false };
+  if (status === "empty") {
+    return { ...ev, action: "none", label: "Choose a board to start", isFinish: false };
   }
-  if (missingCore) {
+  if (missingCore.length > 0) {
+    const nextSlot = missingCore[0];
     return {
-      pickedSlots,
-      corePicked,
-      action: missingCore,
-      label: `Next: ${SLOT_LABELS[missingCore]} →`,
+      ...ev,
+      action: nextSlot,
+      label: `Next: ${SLOT_LABELS[nextSlot]} →`,
       isFinish: false,
     };
   }
+  if (hardIssues.length > 0) {
+    return {
+      ...ev,
+      action: "finish",
+      label: "Review mismatches",
+      isFinish: true,
+    };
+  }
   return {
-    pickedSlots,
-    corePicked,
+    ...ev,
     action: "finish",
     label: "Review & send ♡",
     isFinish: true,
@@ -763,7 +951,7 @@ function getNextStepGuidance() {
 }
 
 function renderBuildSummary() {
-  const { pickedSlots, corePicked, action, label, isFinish } = getNextStepGuidance();
+  const { pickedSlots, corePicked, hardIssues, status, action, label, isFinish } = getNextStepGuidance();
   const totalPicked = pickedSlots.length;
 
   // Desktop inline summary card
@@ -773,12 +961,15 @@ function renderBuildSummary() {
   const picksEl = document.getElementById("desktopBuildPicks");
   const deskActionBtn = document.getElementById("desktopPrimaryActionBtn");
 
+  countEl.classList.toggle("is-warn", status === "mismatch");
   countEl.textContent =
-    totalPicked === 0
+    status === "empty"
       ? "Your build · 0 of 3 core parts"
-      : corePicked === 3
-        ? `Your build · Ready (${totalPicked} ${totalPicked === 1 ? "part" : "parts"})`
-        : `Your build · ${corePicked} of 3 core parts`;
+      : status === "mismatch"
+        ? `Your build · Check fit (${hardIssues.length} ${hardIssues.length === 1 ? "issue" : "issues"})`
+        : status === "ready"
+          ? `Your build · Ready (${totalPicked} ${totalPicked === 1 ? "part" : "parts"})`
+          : `Your build · ${corePicked} of 3 core parts`;
 
   hintEl.hidden = totalPicked > 0;
   editBtn.hidden = totalPicked === 0;
@@ -813,7 +1004,7 @@ function renderBuildSummary() {
   deskActionBtn.textContent = label;
   deskActionBtn.disabled = totalPicked === 0;
   deskActionBtn.dataset.nextAction = action;
-  deskActionBtn.classList.toggle("is-finish", isFinish);
+  deskActionBtn.classList.toggle("is-finish", isFinish && status !== "mismatch");
 
   // Smart mobile bottom build bar (stays completely hidden until 1+ parts picked!)
   const mobBar = document.getElementById("mobileBuildBar");
@@ -827,12 +1018,18 @@ function renderBuildSummary() {
       })
       .join("");
     document.getElementById("mobileBarTitle").textContent = "Your build";
-    document.getElementById("mobileBarSub").textContent =
-      corePicked === 3 ? `${totalPicked} parts · Tap to edit` : `${corePicked}/3 core · Tap to review`;
+    const mobSub = document.getElementById("mobileBarSub");
+    mobSub.classList.toggle("is-warn", hardIssues.length > 0);
+    mobSub.textContent =
+      hardIssues.length > 0
+        ? `Check fit (${hardIssues.length}) · Tap to fix`
+        : status === "ready"
+          ? `${totalPicked} parts · Ready to send`
+          : `${corePicked}/3 core · Tap to review`;
     const mobActionBtn = document.getElementById("mobilePrimaryActionBtn");
     mobActionBtn.textContent = label;
     mobActionBtn.dataset.nextAction = action;
-    mobActionBtn.classList.toggle("is-finish", isFinish);
+    mobActionBtn.classList.toggle("is-finish", isFinish && status !== "mismatch");
   }
 }
 
@@ -901,7 +1098,9 @@ function renderStepTabs() {
 
   nav.querySelectorAll("[data-step]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      changeCategory(btn.dataset.step === "extras" ? appState.activeExtraTab : btn.dataset.step);
+      const stepId = btn.dataset.step;
+      changeCategory(stepId === "extras" ? appState.activeExtraTab : stepId);
+      document.querySelector(`#stepTabs [data-step="${CSS.escape(stepId)}"]`)?.focus({ preventScroll: true });
     });
   });
 
@@ -917,7 +1116,11 @@ function renderStepTabs() {
         </button>`;
     }).join("");
     extraBar.querySelectorAll("[data-extra-tab]").forEach((b) => {
-      b.addEventListener("click", () => changeCategory(b.dataset.extraTab));
+      b.addEventListener("click", () => {
+        const tabId = b.dataset.extraTab;
+        changeCategory(tabId);
+        document.querySelector(`#extraSubtabs [data-extra-tab="${CSS.escape(tabId)}"]`)?.focus({ preventScroll: true });
+      });
     });
   } else {
     extraBar.hidden = true;
@@ -970,12 +1173,14 @@ function renderQuickChips() {
 
   bar.querySelectorAll("[data-qidx]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      chips[Number(btn.dataset.qidx)].apply();
+      const idx = btn.dataset.qidx;
+      chips[Number(idx)].apply();
       appState.pageLimit = PAGE_SIZE;
       renderQuickChips();
       renderAdvancedFilters();
       updateFilterButtonBadge();
       renderCatalog();
+      document.querySelector(`#quickChips [data-qidx="${CSS.escape(idx)}"]`)?.focus({ preventScroll: true });
     });
   });
 }
@@ -1077,12 +1282,15 @@ function renderAdvancedFilters() {
 
   bar.querySelectorAll("[data-fkey]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      appState.filters[btn.dataset.fkey] = btn.dataset.fval;
+      const key = btn.dataset.fkey;
+      const val = btn.dataset.fval;
+      appState.filters[key] = val;
       appState.pageLimit = PAGE_SIZE;
       renderQuickChips();
       renderAdvancedFilters();
       updateFilterButtonBadge();
       renderCatalog();
+      document.querySelector(`#contextFilters [data-fkey="${CSS.escape(key)}"][data-fval="${CSS.escape(val)}"]`)?.focus({ preventScroll: true });
     });
   });
 }
@@ -1104,31 +1312,39 @@ function buildItemTags(item) {
     if (item.translucent) tags.push("Translucent");
     else if (item.profile_height === "high") tags.push("High-Profile");
     if (item.profile_height === "low") tags.push("Low-Profile");
+    if (item.socket_type && item.socket_type !== "mx") tags.push(SOCKET_NAMES[item.socket_type]);
     if (item.has_knob) tags.push("Knob");
     if (item.wireless) tags.push("Wireless");
-    if (item.led_orientation === "south") tags.push(item.has_backlight === false ? "South-facing PCB" : "South-facing LED");
-    else if (item.led_orientation === "north") tags.push(item.has_backlight === false ? "North-facing PCB" : "North-facing LED");
+    if (item.led_orientation === "south") {
+      tags.push(item.has_backlight === true ? "South-facing LED" : item.has_backlight === false ? "South-facing PCB (no RGB)" : "South-facing PCB");
+    } else if (item.led_orientation === "north") {
+      tags.push(item.has_backlight === true ? "North-facing LED" : item.has_backlight === false ? "North-facing PCB (no RGB)" : "North-facing PCB");
+    }
   } else if (item.category === "switch") {
     if (item.switch_type) tags.push(item.switch_type[0].toUpperCase() + item.switch_type.slice(1));
     tags.push(SOUND_DESCRIPTIONS[item.sound_profile] || item.sound_profile);
     if (item.actuation_g) tags.push(`${item.actuation_g}g`);
+    if (item.pack_qty) tags.push(`${item.pack_qty} pcs/pack`);
     if (item.factory_lubed) tags.push("Factory lubed");
+    if (item.socket_type) tags.unshift(SOCKET_NAMES[item.socket_type]);
   } else if (item.category === "keycap") {
-    if (item.form_factor) tags.push(item.form_factor);
+    const cov = keycapCoverageLabel(item);
+    if (cov) tags.push(cov);
     if (item.profile && item.profile !== "Unspecified") {
       tags.push(item.profile === "Low-Profile" ? item.profile : `${item.profile} profile`);
     }
     if ((item.layouts || []).includes("ISO-IT")) tags.push("ISO-IT");
     if (item.material) tags.push(item.material);
     if (item.shine_through) tags.push("Shine-through");
+    tags.unshift(item.keycap_stem === "choc" ? "Choc stem" : "MX stem");
   } else if (item.category === "artisan") {
+    tags.push(item.keycap_stem === "choc" ? "Choc stem" : "MX stem");
     tags.push("1u Esc accent");
   }
-  if (item.socket_type && item.category !== "board") tags.unshift(SOCKET_NAMES[item.socket_type]);
   return tags.filter(Boolean);
 }
 
-function buildCompactMeta(item) {
+function buildCompactMeta(item, board = null) {
   const bits = [];
   if (item.category === "board") {
     if (item.form_factor) bits.push(item.form_factor);
@@ -1137,10 +1353,17 @@ function buildCompactMeta(item) {
     else if (item.translucent) bits.push("Ice acrylic");
     bits.push(item.vendor);
   } else if (item.category === "switch") {
+    const opt = optionText(item.label);
     if (item.switch_type) bits.push(item.switch_type[0].toUpperCase() + item.switch_type.slice(1));
-    bits.push(SOUND_DESCRIPTIONS[item.sound_profile] || item.sound_profile);
     if (item.actuation_g) bits.push(`${item.actuation_g}g`);
+    const pack = computeSwitchPacks(board, item);
+    if (pack?.packQty) {
+      bits.push(pack.packsNeeded > 1 ? `${pack.packQty} pcs/pack (need ${pack.packsNeeded}×)` : `${pack.packQty} pcs/pack`);
+    } else if (opt) {
+      bits.push(opt);
+    }
     bits.push(item.vendor);
+    return bits.filter(Boolean).slice(0, 4).join(" · ");
   } else if (item.category === "keycap") {
     if (item.profile && item.profile !== "Unspecified") bits.push(item.profile);
     if ((item.layouts || []).includes("ISO-IT") && appState.layoutMode === "ISO-IT") bits.push("ISO-IT");
@@ -1236,22 +1459,25 @@ function renderCatalog() {
         const resolved = resolveOption(item, selectedVar);
         const ytHref = youtubeSoundTestUrl(resolved, selectedVar);
         const isPickedExact = currentSel?.id === item.id && currentSel.variantLabel === selectedVar;
+        const needsOptionChoice = !isPickedExact && !remembered && hasMaterialSwitchVariants(item, options);
+        const optDisplay = optionText(selectedVar);
         return `
           <article class="switch-row ${isPickedExact ? "is-selected" : ""}" data-item-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}">
-            <button type="button" class="switch-thumb-btn" data-open-detail="${escHtml(item.id)}" aria-label="Details for ${escHtml(item.title)}">
+            <button type="button" class="switch-thumb-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="thumb" aria-label="Details for ${escHtml(item.title)}">
               <img src="${escHtml(thumbUrl(resolved.image, 200))}" data-fallback-src="${escHtml(item.image)}" alt="" loading="lazy" decoding="async"/>
             </button>
             <div class="switch-info">
-              <button type="button" class="switch-title-btn" data-open-detail="${escHtml(item.id)}" title="${escHtml(item.title)}">${escHtml(item.title)}</button>
-              <div class="switch-sub">${escHtml(buildCompactMeta(resolved))}</div>
+              <button type="button" class="switch-title-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="title" title="${escHtml(item.title)}">${escHtml(item.title)}</button>
+              <div class="switch-sub">${escHtml(buildCompactMeta(resolved, board))}${optDisplay && !resolved.pack_qty ? "" : optDisplay && options.length > 1 ? ` · ${escHtml(optDisplay)}` : ""}</div>
             </div>
             <div class="switch-actions">
+              ${options.length > 1 ? `<button type="button" class="btn-options-pill" data-open-detail="${escHtml(item.id)}" data-ctrl="opts" title="Choose switch option or pack size">${options.length} opts</button>` : ""}
               <a class="btn-yt" href="${escHtml(ytHref)}" target="_blank" rel="noopener noreferrer" aria-label="YouTube sound test for ${escHtml(item.title)}" title="Watch real YouTube sound tests for this switch">
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>
                 <span>Sound test ↗</span>
               </a>
-              <button type="button" class="${isPickedExact ? "btn-picked" : "btn-pick"}" data-pick-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}" aria-pressed="${isPickedExact}">
-                ${isPickedExact ? "✓ Chosen" : "Choose"}
+              <button type="button" class="${isPickedExact ? "btn-picked" : "btn-pick"}" data-pick-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}" data-needs-sheet="${needsOptionChoice ? "1" : "0"}" aria-pressed="${isPickedExact}">
+                ${isPickedExact ? "✓ Chosen" : needsOptionChoice ? "Options…" : "Choose"}
               </button>
             </div>
           </article>`;
@@ -1275,19 +1501,19 @@ function renderCatalog() {
 
         return `
           <article class="part-card ${isPickedExact ? "is-selected" : ""}" data-item-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}">
-            <button type="button" class="part-media-btn" data-open-detail="${escHtml(item.id)}" aria-label="View details for ${escHtml(item.title)}">
+            <button type="button" class="part-media-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="media" aria-label="View details for ${escHtml(item.title)}">
               <img src="${escHtml(thumbUrl(resolved.image, 520))}" data-fallback-src="${escHtml(item.image)}" alt="" loading="lazy" decoding="async"/>
               ${showDots ? `<div class="palette-dots" aria-hidden="true"><span style="background:${escHtml(firstColor)}"></span><span style="background:${escHtml(resolved.palette.mod)}"></span><span style="background:${escHtml(resolved.palette.accent)}"></span></div>` : ""}
               ${compatOk ? "" : `<span class="compat-warn-badge">Check fit</span>`}
             </button>
             <div class="part-body">
-              <button type="button" class="part-title-btn" data-open-detail="${escHtml(item.id)}" title="${escHtml(item.title)}">${escHtml(item.title)}</button>
-              <div class="part-meta-line">${escHtml(buildCompactMeta(resolved))}</div>
+              <button type="button" class="part-title-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="title" title="${escHtml(item.title)}">${escHtml(item.title)}</button>
+              <div class="part-meta-line">${escHtml(buildCompactMeta(resolved, board))}</div>
               <div class="part-card-footer">
                 <button type="button" class="${isPickedExact ? "btn-picked" : "btn-pick"}" data-pick-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}" aria-pressed="${isPickedExact}">
                   ${isPickedExact ? "✓ Chosen" : "Choose"}
                 </button>
-                ${options.length > 1 ? `<button type="button" class="btn-options-pill" data-open-detail="${escHtml(item.id)}" title="Choose colour or option">${options.length} opts</button>` : ""}
+                ${options.length > 1 ? `<button type="button" class="btn-options-pill" data-open-detail="${escHtml(item.id)}" data-ctrl="opts" title="Choose colour or option">${options.length} opts</button>` : ""}
               </div>
             </div>
           </article>`;
@@ -1301,13 +1527,25 @@ function renderCatalog() {
   grid.querySelectorAll("[data-open-detail]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const entry = optionsMap.get(btn.dataset.openDetail);
-      if (entry) openPartDetail(entry.item, entry.options);
+      if (entry) {
+        openPartDetail(entry.item, entry.options, {
+          itemId: entry.item.id,
+          ctrl: btn.dataset.ctrl || "title",
+        });
+      }
     });
   });
 
   grid.querySelectorAll("[data-pick-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.pickId;
+      if (btn.dataset.needsSheet === "1") {
+        const entry = optionsMap.get(id);
+        if (entry) {
+          openPartDetail(entry.item, entry.options, { itemId: id, ctrl: "pick" });
+          return;
+        }
+      }
       toggleSelectPart(cat, id, btn.dataset.option);
       grid.querySelector(`[data-pick-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
     });
@@ -1346,7 +1584,7 @@ function clearCategoryFilters() {
 // Part Detail Sheet Modal
 // ---------------------------------------------------------------------------
 
-function openPartDetail(item, options) {
+function openPartDetail(item, options, returnFocusDescriptor = null) {
   const cat = item.category;
   const currentSel = appState.selection[cat];
   const remembered = currentSel?.id === item.id && options.some((v) => v.label === currentSel.variantLabel)
@@ -1356,7 +1594,7 @@ function openPartDetail(item, options) {
     || options.find((v) => variantLayouts(item, v).includes(appState.layoutMode))?.label
     || options[0].label;
 
-  detailState = { item, options, variantLabel: initialVar, activeImage: null };
+  detailState = { item, options, variantLabel: initialVar, activeImage: null, returnFocusDescriptor };
   renderPartDetail();
   openModal("partDetailModal");
 }
@@ -1382,12 +1620,23 @@ function setDetailImage(rawUrl, fallbackUrl = "") {
 }
 
 function collectItemGallery(item, options, resolved) {
+  const byUrl = new Map();
+  for (const v of options) {
+    const u = v.image || "";
+    if (!u) continue;
+    if (!byUrl.has(u)) byUrl.set(u, []);
+    byUrl.get(u).push(v.label);
+  }
   const seen = new Set();
   const list = [];
   const push = (u) => {
     if (!u || seen.has(u)) return;
     seen.add(u);
-    list.push(u);
+    const matched = byUrl.get(u) || [];
+    list.push({
+      url: u,
+      uniqueVariant: matched.length === 1 ? matched[0] : null,
+    });
   };
   push(resolved.image);
   push(item.image);
@@ -1402,7 +1651,7 @@ function renderPartDetail() {
   const resolved = resolveOption(item, variantLabel);
   const cat = item.category;
   const gallery = collectItemGallery(item, options, resolved);
-  const activeImg = detailState.activeImage && gallery.includes(detailState.activeImage)
+  const activeImg = detailState.activeImage && gallery.some((g) => g.url === detailState.activeImage)
     ? detailState.activeImage
     : resolved.image;
   detailState.activeImage = activeImg;
@@ -1414,18 +1663,24 @@ function renderPartDetail() {
     galleryEl.hidden = false;
     galleryEl.innerHTML = gallery
       .map(
-        (photoUrl, idx) => `
-          <button type="button" class="detail-thumb-btn ${photoUrl === activeImg ? "is-active" : ""}" data-gidx="${idx}" aria-label="Photo ${idx + 1} of ${gallery.length}" aria-pressed="${photoUrl === activeImg}">
-            <img src="${escHtml(thumbUrl(photoUrl, 160))}" alt="" loading="lazy" decoding="async"/>
+        (photo, idx) => `
+          <button type="button" class="detail-thumb-btn ${photo.url === activeImg ? "is-active" : ""}" data-gidx="${idx}" title="${escHtml(photo.uniqueVariant || `Photo ${idx + 1}`)}" aria-label="${escHtml(photo.uniqueVariant ? `Select ${photo.uniqueVariant}` : `Photo ${idx + 1} of ${gallery.length}`)}" aria-pressed="${photo.url === activeImg}">
+            <img src="${escHtml(thumbUrl(photo.url, 160))}" alt="" loading="lazy" decoding="async"/>
           </button>`
       )
       .join("");
     galleryEl.querySelectorAll("[data-gidx]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const chosen = gallery[Number(btn.dataset.gidx)];
-        if (!chosen || chosen === detailState.activeImage) return;
-        detailState.activeImage = chosen;
-        setDetailImage(chosen, item.image || "");
+        if (!chosen) return;
+        // If this photo uniquely identifies a purchasable variant, sync the draft option so image & selection never diverge.
+        if (chosen.uniqueVariant && chosen.uniqueVariant !== detailState.variantLabel) {
+          selectDetailVariant(chosen.uniqueVariant, false);
+          return;
+        }
+        if (chosen.url === detailState.activeImage) return;
+        detailState.activeImage = chosen.url;
+        setDetailImage(chosen.url, item.image || "");
         for (const el of galleryEl.children) {
           const on = el === btn;
           el.classList.toggle("is-active", on);
@@ -1447,13 +1702,16 @@ function renderPartDetail() {
     .map((t) => `<span class="tag-pill">${escHtml(t)}</span>`)
     .join("");
 
-  // Variant selector (pills if <= 8 options, select if > 8)
+  // Variant selector (pills if <= 8 options, select if > 8, read-only pill if single meaningful option)
   const varWrap = document.getElementById("detailVariantsWrap");
   const chipsEl = document.getElementById("detailVariantChips");
   const selectEl = document.getElementById("detailVariantSelect");
+  const singleEl = document.getElementById("detailSingleOption");
+  const singleLabel = optionText(variantLabel);
 
   if (options.length > 1) {
     varWrap.hidden = false;
+    singleEl.hidden = true;
     if (options.length <= 8) {
       chipsEl.hidden = false;
       selectEl.hidden = true;
@@ -1474,8 +1732,15 @@ function renderPartDetail() {
         .join("");
       selectEl.onchange = () => selectDetailVariant(selectEl.value);
     }
+  } else if (singleLabel) {
+    varWrap.hidden = false;
+    chipsEl.hidden = true;
+    selectEl.hidden = true;
+    singleEl.hidden = false;
+    singleEl.textContent = singleLabel;
   } else {
     varWrap.hidden = true;
+    singleEl.hidden = true;
   }
 
   // Sound preview & YouTube link
@@ -1497,7 +1762,11 @@ function renderPartDetail() {
       if (hearLabel) hearLabel.textContent = "Quick sample";
       hearBtn.onclick = () => playSwitchDemo(hearBtn, packId, "Quick sample");
       soundNote.hidden = false;
-      soundNote.textContent = `Open YouTube to hear this exact switch. Quick sample plays a general ${SOUND_PACK_META[packId]?.short || packId} reference.`;
+      const packInfo = computeSwitchPacks(getSelectedItem("board")?.item, resolved);
+      const qtyHint = packInfo?.packsNeeded > 1
+        ? ` Needs ${packInfo.packsNeeded} × ${packInfo.packQty}-pc packs for your ${getSelectedItem("board")?.item?.form_factor} board.`
+        : "";
+      soundNote.textContent = `Open YouTube to hear this exact switch. Quick sample plays a general ${SOUND_PACK_META[packId]?.short || packId} reference.${qtyHint}`;
     } else {
       hearBtn.hidden = true;
       soundNote.hidden = true;
@@ -1505,6 +1774,15 @@ function renderPartDetail() {
   } else {
     soundRow.hidden = true;
     soundNote.hidden = true;
+  }
+
+  // Always show the exact option being committed right above the CTA so gallery browsing can never mislead
+  const summaryEl = document.getElementById("detailSelectedSummary");
+  if (singleLabel) {
+    summaryEl.hidden = false;
+    summaryEl.textContent = `Selected option: ${singleLabel}`;
+  } else {
+    summaryEl.hidden = true;
   }
 
   // Choose / Update / Remove CTA (commits explicitly; browsing options stays a draft until clicked)
@@ -1520,13 +1798,14 @@ function renderPartDetail() {
   chooseBtn.classList.toggle("is-chosen", isChosenSame);
   chooseBtn.onclick = () => {
     const itemId = item.id;
+    // Close first so sheet-owned audio stops cleanly before starting committed selection feedback (L1).
+    closeModal("partDetailModal", true);
     toggleSelectPart(cat, itemId, variantLabel);
-    closeModal("partDetailModal");
     document.querySelector(`#catalogGrid [data-pick-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
   };
 }
 
-function selectDetailVariant(newLabel) {
+function selectDetailVariant(newLabel, focusChip = true) {
   if (!detailState) return;
   sound.stopDemo();
   detailState.variantLabel = newLabel;
@@ -1534,8 +1813,9 @@ function selectDetailVariant(newLabel) {
   const { item } = detailState;
   appState.cardVariant.set(item.id, newLabel);
   renderPartDetail();
-  // Keep focus on the newly selected chip if using keyboard navigation
-  document.querySelector(`#detailVariantChips [data-dvar="${CSS.escape(newLabel)}"]`)?.focus({ preventScroll: true });
+  if (focusChip) {
+    document.querySelector(`#detailVariantChips [data-dvar="${CSS.escape(newLabel)}"]`)?.focus({ preventScroll: true });
+  }
 }
 
 function renderAll() {
@@ -1575,37 +1855,56 @@ function applySurpriseBuild() {
   }
   const items = appState.catalog.items;
   const layout = appState.layoutMode;
-
-  const boards = items.filter(
-    (x) =>
-      x.category === "board" &&
-      x.form_factor !== "Alice / Split" &&
-      x.variants.some((v) => variantLayouts(x, v).includes(layout) && (v.socket_type || x.socket_type) === "mx")
-  );
-  const switches = items.filter((x) => x.category === "switch" && x.socket_type === "mx");
-  const keycaps = items.filter(
-    (x) => x.category === "keycap" && x.layouts.includes(layout) && x.socket_type === "mx" && x.variants.every((v) => !v.form_factor)
-  );
-  const cuteKeycaps = keycaps.filter((x) => (x.themes || []).some((t) => ["cat", "bear", "cute", "pastel", "botanical"].includes(t)));
-  const artisans = items.filter((x) => x.category === "artisan" && x.socket_type === "mx");
-  const deskmats = items.filter((x) => x.category === "deskmat");
-  const cables = items.filter((x) => x.category === "cable");
-
   const pickRand = (arr) => (arr.length ? arr[Math.floor(Math.random() * arr.length)] : null);
 
-  const choice = {
-    board: pickRand(boards.filter((x) => x.barebone_option)) || pickRand(boards),
-    switch: pickRand(switches),
-    keycap: pickRand(cuteKeycaps.length ? cuteKeycaps : keycaps),
-    artisan: pickRand(artisans),
-    deskmat: pickRand(deskmats),
-    cable: pickRand(cables),
+  // Pick a compatible MX board + variant first, then validate every other slot with isCompatible().
+  const boardPairs = [];
+  for (const x of items) {
+    if (x.category !== "board" || x.form_factor === "Alice / Split") continue;
+    for (const v of x.variants) {
+      const r = resolveOption(x, v.label);
+      if (r.layouts.includes(layout) && r.socket_type === "mx") {
+        boardPairs.push({ item: x, variantLabel: v.label, resolved: r });
+      }
+    }
+  }
+  const barePairs = boardPairs.filter((p) => p.resolved.build_type === "barebone");
+  const chosenBoard = pickRand(barePairs) || pickRand(boardPairs);
+  if (!chosenBoard) return;
+
+  const pickCompatibleOption = (cat, preferCute = false) => {
+    const all = [];
+    for (const x of items) {
+      if (x.category !== cat) continue;
+      for (const v of x.variants) {
+        const r = resolveOption(x, v.label);
+        if (isCompatible(r, chosenBoard.resolved)) {
+          all.push({ item: x, variantLabel: v.label, resolved: r });
+        }
+      }
+    }
+    if (preferCute) {
+      const cute = all.filter((p) => (p.item.themes || []).some((t) => ["cat", "bear", "cute", "pastel", "botanical"].includes(t)));
+      if (cute.length) return pickRand(cute);
+    }
+    return pickRand(all);
   };
 
+  const chosen = {
+    board: chosenBoard,
+    switch: pickCompatibleOption("switch"),
+    keycap: pickCompatibleOption("keycap", true),
+    artisan: pickCompatibleOption("artisan", true),
+    deskmat: pickCompatibleOption("deskmat"),
+    cable: pickCompatibleOption("cable"),
+    wrist_rest: null,
+    stabilizer: null,
+  };
+
+  appState.unavailableNotices = [];
   for (const slot of SLOT_IDS) {
-    const it = choice[slot];
-    const bare = slot === "board" && it?.variants.find((v) => v.build_type === "barebone" && v.layouts.includes(layout));
-    appState.selection[slot] = it ? { id: it.id, variantLabel: pickVariantLabel(it, layout, bare?.label) } : null;
+    const c = chosen[slot];
+    appState.selection[slot] = c ? { id: c.item.id, variantLabel: c.variantLabel } : null;
   }
   saveStateLocal();
   renderAll();
@@ -1630,7 +1929,7 @@ function openModal(id, returnTarget = null) {
   modal.querySelector("h2[tabindex], button")?.focus({ preventScroll: true });
 }
 
-function closeModal(id) {
+function closeModal(id, skipReturnFocus = false) {
   const m = document.getElementById(id);
   if (m) m.hidden = true;
   if (id === "welcomeModal") {
@@ -1640,8 +1939,12 @@ function closeModal(id) {
       // ignore
     }
   }
+  let detailReturnDesc = null;
   if (id === "partDetailModal") {
+    // Always stop sheet-owned audio so delayed decode/resume can never play after dismissal (L1).
+    sound.stopDemo();
     const closedItem = detailState?.item;
+    detailReturnDesc = detailState?.returnFocusDescriptor || null;
     detailState = null;
     // Sync catalog row to any variant the user previewed in the detail sheet
     if (closedItem && closedItem.category === activeCategory()) renderCatalog();
@@ -1652,8 +1955,18 @@ function closeModal(id) {
   }
   const back = modalReturnFocus.get(id);
   modalReturnFocus.delete(id);
-  const target = back && back !== document.body && back.isConnected ? back : document.querySelector("[data-stage-mode].is-active");
-  target?.focus({ preventScroll: true });
+  if (skipReturnFocus) return;
+  let target = back && back !== document.body && back.isConnected ? back : null;
+  if (!target && detailReturnDesc?.itemId) {
+    const escId = CSS.escape(detailReturnDesc.itemId);
+    const ctrl = detailReturnDesc.ctrl;
+    target =
+      (ctrl === "pick" && document.querySelector(`#catalogGrid [data-pick-id="${escId}"]`)) ||
+      (ctrl && document.querySelector(`#catalogGrid [data-open-detail="${escId}"][data-ctrl="${CSS.escape(ctrl)}"]`)) ||
+      document.querySelector(`#catalogGrid [data-open-detail="${escId}"]`) ||
+      document.querySelector(`#catalogGrid [data-pick-id="${escId}"]`);
+  }
+  (target || document.querySelector("[data-stage-mode].is-active"))?.focus({ preventScroll: true });
 }
 
 function refreshFinishModalContent() {
@@ -1662,24 +1975,46 @@ function refreshFinishModalContent() {
   const msgPreview = document.getElementById("whatsappPreviewText");
   const waBtn = document.getElementById("sendWhatsAppBtn");
   const lengthNote = document.getElementById("waLengthNote");
+  const titleEl = document.getElementById("finishModalTitle");
+  const leadEl = document.getElementById("finishModalLead");
 
-  const pickedSlots = SLOT_IDS.filter((s) => appState.selection[s]);
+  const ev = evaluateBuild();
+  const { pickedSlots, corePicked, missingCore, hardIssues, advisories, status } = ev;
   if (!pickedSlots.length) {
     closeModal("finishModal");
     return;
   }
 
+  if (status === "mismatch") {
+    titleEl.textContent = "Check compatibility before sending";
+    leadEl.textContent = "One or more picks do not match your selected layout or board yet — review the warning below, or send the list anyway.";
+  } else if (status === "incomplete") {
+    const missingNames = missingCore.map((s) => SLOT_LABELS[s].toLowerCase()).join(" and ");
+    titleEl.textContent = `Partial build (${corePicked} of 3 core parts)`;
+    leadEl.textContent = `Still missing ${missingNames}. You can finish picking or share this partial list as-is.`;
+  } else {
+    titleEl.textContent = "Your build is ready";
+    leadEl.textContent = "Check your picks, add a note if you want, and send the list on WhatsApp.";
+  }
+
+  const board = getSelectedItem("board")?.item || null;
   listEl.innerHTML = pickedSlots
     .map((slot) => {
       const sel = getSelectedItem(slot);
       const showVariant = optionText(sel.variantLabel);
+      let packExtra = "";
+      if (slot === "switch") {
+        const pack = computeSwitchPacks(board, sel.item);
+        if (pack?.packsNeeded > 1) packExtra = ` · Order ${pack.packsNeeded}× ${pack.packQty}-pc packs`;
+        else if (pack?.packQty) packExtra = ` · ${pack.packQty}-pc pack`;
+      }
       return `
         <div class="summary-row">
           <img src="${escHtml(thumbUrl(sel.item.image, 120))}" alt="" class="summary-thumb" decoding="async"/>
           <div class="summary-info">
             <span class="summary-slot">${SLOT_LABELS[slot]}</span>
             <strong>${escHtml(sel.item.title)}</strong>
-            <small>${showVariant ? `${escHtml(sel.variantLabel)} · ` : ""}${escHtml(sel.item.vendor)} (${escHtml(sel.item.country)})</small>
+            <small>${showVariant ? `${escHtml(sel.variantLabel)} · ` : ""}${escHtml(sel.item.vendor)} (${escHtml(sel.item.country)})${escHtml(packExtra)}</small>
           </div>
           <div class="summary-row-actions">
             <a href="${escHtml(sel.item.url)}" target="_blank" rel="noopener noreferrer" class="link-subtle" aria-label="Shop for ${escHtml(sel.item.title)}">Shop ↗</a>
@@ -1699,9 +2034,10 @@ function refreshFinishModalContent() {
   const hasExtras = EXTRA_SLOTS.some((s) => Boolean(appState.selection[s]));
   document.getElementById("finishExtrasHint").hidden = hasExtras;
 
-  const warnings = getCompatWarnings();
+  const warnings = [...hardIssues, ...advisories];
   const warningBox = document.getElementById("finishWarnings");
   warningBox.hidden = !warnings.length;
+  warningBox.classList.toggle("is-error", hardIssues.length > 0);
   warningBox.textContent = warnings.join(" ");
 
   document.getElementById("manualCopy").hidden = true;
@@ -2011,6 +2347,8 @@ async function init() {
     for (const slot of SLOT_IDS) appState.selection[slot] = null;
     appState.customNote = "";
     appState.cardVariant.clear();
+    appState.importedBuildBackup = null;
+    appState.unavailableNotices = [];
 
     const kbWrap = document.getElementById("keyboardCanvasWrap");
     kbWrap.classList.remove("is-zoomed");
@@ -2079,21 +2417,62 @@ async function init() {
     e.currentTarget.textContent = zoomed ? "Fit keys" : "Zoom keys";
   });
 
-  // Mobile sticky mini-preview observer + resize recomputation
-  const stageCard = document.getElementById("preview");
+  // Mobile sticky mini-preview sentinel observer + dynamic scroll padding (L4)
+  const sentinel = document.getElementById("stageEndSentinel");
   const miniStage = document.getElementById("mobileMiniStage");
-  if ("IntersectionObserver" in window && stageCard && miniStage) {
-    const updateMiniVisibility = () => {
-      const isSmall = window.matchMedia("(max-width: 1023px)").matches;
-      const rect = stageCard.getBoundingClientRect();
-      miniStage.hidden = !isSmall || rect.bottom > 16;
+  if ("IntersectionObserver" in window && sentinel && miniStage) {
+    const syncMiniPadding = () => {
+      const h = !miniStage.hidden ? Math.ceil(miniStage.getBoundingClientRect().height) + 12 : 16;
+      document.documentElement.style.setProperty("--mini-stage-h", `${h}px`);
     };
-    const observer = new IntersectionObserver(updateMiniVisibility, { threshold: [0, 0.05] });
-    observer.observe(stageCard);
-    window.addEventListener("resize", updateMiniVisibility);
+    const updateMiniVisibility = (entry) => {
+      const isSmall = window.matchMedia("(max-width: 1023px)").matches;
+      const top = entry?.boundingClientRect?.top ?? sentinel.getBoundingClientRect().top;
+      miniStage.hidden = !isSmall || top > 16;
+      syncMiniPadding();
+    };
+    const observer = new IntersectionObserver(
+      (entries) => updateMiniVisibility(entries[0]),
+      { rootMargin: "-16px 0px 0px 0px", threshold: 0 }
+    );
+    observer.observe(sentinel);
+    window.addEventListener("resize", () => updateMiniVisibility());
   }
   document.getElementById("miniStageExpandBtn").addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // Shared-build protection banner buttons (M3)
+  window.addEventListener("hashchange", () => {
+    if (!window.location.hash.startsWith("#build=")) return;
+    if (loadStateFromHashOrLocal()) {
+      syncLayoutButtons();
+      reconcileVariantsForLayout();
+      renderAll();
+    }
+  });
+  document.getElementById("restoreSavedBuildBtn")?.addEventListener("click", () => {
+    if (!appState.importedBuildBackup) return;
+    const backup = appState.importedBuildBackup;
+    appState.importedBuildBackup = null;
+    applyRestoredState(backup);
+    syncLayoutButtons();
+    reconcileVariantsForLayout();
+    renderAll();
+  });
+  document.getElementById("adoptSharedBuildBtn")?.addEventListener("click", () => {
+    appState.importedBuildBackup = null;
+    saveStateLocal();
+    renderImportedBanner();
+  });
+
+  // Require explicit confirmation before sending on WhatsApp when hard incompatibilities exist (M4)
+  document.getElementById("sendWhatsAppBtn").addEventListener("click", (e) => {
+    const ev = evaluateBuild();
+    if (ev.hardIssues.length > 0) {
+      const ok = window.confirm("Your build has a compatibility mismatch (" + ev.hardIssues[0] + "). Send this list on WhatsApp anyway?");
+      if (!ok) e.preventDefault();
+    }
   });
 
   // Prepare audio on pointerdown

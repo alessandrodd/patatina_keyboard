@@ -47,7 +47,14 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
       ["F9", "F10", "F11", "F12"].forEach((lbl, i) => addKey(`f${i + 9}`, lbl, "", 11 + i, 0, 1, 1, "alpha", lbl));
       addKey("prt", "PRT", "", 15.4, 0, 1, 1, "mod", "PrintScreen");
       addKey("scr", "SCR", "", 16.4, 0, 1, 1, "mod", "ScrollLock");
-      addKey("pau", "PAU", "", 17.4, 0, 1, 1, "mod", "Pause");
+      if (hasKnob && formFactor === "TKL (80%)") {
+        addKey("knob", "VOL", "", 17.4, 0, 1, 1, "knob", "", "knob");
+      } else {
+        addKey("pau", "PAU", "", 17.4, 0, 1, 1, "mod", "Pause");
+      }
+      if (hasKnob && formFactor === "Full / 96%") {
+        addKey("knob", "VOL", "", 21.8, 0, 1, 1, "knob", "", "knob");
+      }
     }
   }
 
@@ -207,7 +214,13 @@ export function buildLayoutGeometry(formFactor, layoutMode, hasKnob) {
       formFactor === "75%"
         ? [["PGUP", "PageUp"], ["PGDN", "PageDown"], ["HOME", "Home"], ["END", "End"]]
         : [["DEL", "Delete"], ["PGUP", "PageUp"], ["PGDN", "PageDown"], ["HOME", "Home"]];
-    navKeys.forEach(([lbl, code], i) => addKey(`nav-${i + 1}`, lbl, "", navX, rowOffsetY + i, 1, 1, "mod", code));
+    navKeys.forEach(([lbl, code], i) => {
+      if (isAlice && hasKnob && i === 0) {
+        addKey("knob", "VOL", "", navX, rowOffsetY + i, 1, 1, "knob", "", "knob");
+      } else {
+        addKey(`nav-${i + 1}`, lbl, "", navX, rowOffsetY + i, 1, 1, "mod", code);
+      }
+    });
   }
 
   // TKL & Full navigation cluster

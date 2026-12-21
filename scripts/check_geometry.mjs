@@ -53,7 +53,8 @@ function checkLayout(ff, iso, knob) {
   assert.equal(keySoundKind(byCode("KeyA")[0]), "alpha");
   assert.equal(keySoundKind(byCode("Enter")[0]), "mod");
   assert.equal(byId.size, keys.length, "Duplicate key id");
-  assert.equal(byId.has("knob"), knob && ff === "75%");
+  const KNOB_FORM_FACTORS = ["75%", "TKL (80%)", "Full / 96%", "Alice / Split"];
+  assert.equal(byId.has("knob"), knob && KNOB_FORM_FACTORS.includes(ff));
   const enter = byId.get("enter");
   assert.deepEqual([enter.shape, enter.w, enter.h], iso ? ["iso-enter", 1.5, 2] : ["rect", 2.25, 1]);
   assert.equal(byId.get("lshift").w, iso ? 1.25 : 2.25);
@@ -102,10 +103,14 @@ function checkLayout(ff, iso, knob) {
 for (const ff of FORM_FACTORS) {
   for (const iso of [false, true]) {
     checkLayout(ff, iso, false);
-    if (ff === "75%") checkLayout(ff, iso, true);
+    if (["75%", "TKL (80%)", "Full / 96%", "Alice / Split"].includes(ff)) checkLayout(ff, iso, true);
   }
 }
-// Verify tailored 3D board archetype classification
+// Verify tailored 3D board archetype classification (including real catalog regression fixtures)
+import fs from "node:fs";
+const catalog = JSON.parse(fs.readFileSync(new URL("../data/catalog.json", import.meta.url), "utf8"));
+const byTitle = (q) => catalog.items.find((x) => x.category === "board" && x.title.toLowerCase().includes(q.toLowerCase()));
+
 assert.equal(resolveBoardArchetype({ title: "YUNZII C75 Cake Meow Wireless Mechanical Keyboard" }), "cat_ears");
 assert.equal(resolveBoardArchetype({ title: "YUNZII C68 Hi-Fi Mechanical Keyboard" }), "cat_top");
 assert.equal(resolveBoardArchetype({ title: "YUNZII X71 Transparent Wireless Gasket Mechanical Keyboard", translucent: true }), "sandwich_ice");
@@ -115,5 +120,12 @@ assert.equal(resolveBoardArchetype({ title: "Praxis IM", form_factor: "Alice / S
 assert.equal(resolveBoardArchetype({ title: "YUNZII B87 Matcha Heart QMK/VIA Custom Mechanical Keyboard" }), "gasket_heart");
 assert.equal(resolveBoardArchetype({ title: "Keychron K3 Pro", profile_height: "low" }), "low_slim");
 assert.equal(resolveBoardArchetype(null), "high_wedge");
+
+// Real catalog fixtures (Astra 6.3 M7)
+assert.equal(resolveBoardArchetype(byTitle("MonsGeek M6")), "alice_ergo");
+assert.equal(resolveBoardArchetype(byTitle("TOFU Jr")), "high_wedge");
+assert.equal(resolveBoardArchetype(byTitle("YUNZII B98 PRO")), "high_wedge");
+assert.equal(byTitle("YUNZII B98 PRO").has_knob, true);
+assert.equal(byTitle("YUNZII B104").has_knob, true);
 
 console.log("Geometry, legends, navigation, key sounds, 3D archetypes and 3D framing OK");
