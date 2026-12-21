@@ -1356,9 +1356,44 @@ function openPartDetail(item, options) {
     || options.find((v) => variantLayouts(item, v).includes(appState.layoutMode))?.label
     || options[0].label;
 
-  detailState = { item, options, variantLabel: initialVar };
+  detailState = { item, options, variantLabel: initialVar, activeImage: null };
   renderPartDetail();
   openModal("partDetailModal");
+}
+
+function setDetailImage(rawUrl, fallbackUrl = "") {
+  const img = document.getElementById("detailImg");
+  img.classList.remove("is-broken");
+  img.parentElement.classList.remove("img-failed");
+  delete img.dataset.retried;
+  delete img.dataset.fallbackUsed;
+  img.dataset.fallbackSrc = fallbackUrl || "";
+
+  const nextSrc = thumbUrl(rawUrl, 800);
+  if (img.getAttribute("src") === nextSrc && img.complete && img.naturalWidth > 0) {
+    img.classList.remove("is-loading");
+    return;
+  }
+  img.classList.add("is-loading");
+  img.onload = () => img.classList.remove("is-loading");
+  img.onerror = () => img.classList.remove("is-loading");
+  img.src = nextSrc;
+  if (img.complete && img.naturalWidth > 0) img.classList.remove("is-loading");
+}
+
+function collectItemGallery(item, options, resolved) {
+  const seen = new Set();
+  const list = [];
+  const push = (u) => {
+    if (!u || seen.has(u)) return;
+    seen.add(u);
+    list.push(u);
+  };
+  push(resolved.image);
+  push(item.image);
+  for (const v of options) push(v.image);
+  for (const extra of item.images || []) push(extra);
+  return list.slice(0, 8);
 }
 
 function renderPartDetail() {
@@ -1366,13 +1401,42 @@ function renderPartDetail() {
   const { item, options, variantLabel } = detailState;
   const resolved = resolveOption(item, variantLabel);
   const cat = item.category;
+  const gallery = collectItemGallery(item, options, resolved);
+  const activeImg = detailState.activeImage && gallery.includes(detailState.activeImage)
+    ? detailState.activeImage
+    : resolved.image;
+  detailState.activeImage = activeImg;
 
-  const img = document.getElementById("detailImg");
-  img.classList.remove("is-broken");
-  img.parentElement.classList.remove("img-failed");
-  delete img.dataset.retried;
-  img.dataset.fallbackSrc = item.image || "";
-  img.src = thumbUrl(resolved.image, 800);
+  setDetailImage(activeImg, item.image || "");
+
+  const galleryEl = document.getElementById("detailGallery");
+  if (gallery.length > 1) {
+    galleryEl.hidden = false;
+    galleryEl.innerHTML = gallery
+      .map(
+        (photoUrl, idx) => `
+          <button type="button" class="detail-thumb-btn ${photoUrl === activeImg ? "is-active" : ""}" data-gidx="${idx}" aria-label="Photo ${idx + 1} of ${gallery.length}" aria-pressed="${photoUrl === activeImg}">
+            <img src="${escHtml(thumbUrl(photoUrl, 160))}" alt="" loading="lazy" decoding="async"/>
+          </button>`
+      )
+      .join("");
+    galleryEl.querySelectorAll("[data-gidx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const chosen = gallery[Number(btn.dataset.gidx)];
+        if (!chosen || chosen === detailState.activeImage) return;
+        detailState.activeImage = chosen;
+        setDetailImage(chosen, item.image || "");
+        for (const el of galleryEl.children) {
+          const on = el === btn;
+          el.classList.toggle("is-active", on);
+          el.setAttribute("aria-pressed", String(on));
+        }
+      });
+    });
+  } else {
+    galleryEl.hidden = true;
+    galleryEl.innerHTML = "";
+  }
 
   document.getElementById("detailVendor").textContent = `${item.vendor} · ${item.country}`;
   document.getElementById("detailShopLink").href = resolved.url;
@@ -1466,6 +1530,7 @@ function selectDetailVariant(newLabel) {
   if (!detailState) return;
   sound.stopDemo();
   detailState.variantLabel = newLabel;
+  detailState.activeImage = null;
   const { item } = detailState;
   appState.cardVariant.set(item.id, newLabel);
   renderPartDetail();

@@ -99,6 +99,8 @@ def main() -> None:
         ids.add(it["id"])
         check_url(it["url"])
         check_url(it["image"])
+        for extra_im in it.get("images") or []:
+            check_url(extra_im)
         labels = [v["label"].strip().casefold() for v in it["variants"]]
         assert labels and all(labels) and len(labels) == len(set(labels)), f"Bad options on {it['id']}"
         check_palette(it["palette"], it["id"])

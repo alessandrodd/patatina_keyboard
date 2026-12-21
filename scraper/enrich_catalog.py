@@ -1146,6 +1146,16 @@ def main() -> None:
                 f"{title} {' '.join(v['label'] for v in valid_variants[:5])}"
             )
 
+            var_imgs = {v.get("image") for v in valid_variants if v.get("image")}
+            extra_gallery: list[str] = []
+            seen_g = {main_img} | var_imgs
+            for im in images:
+                if im not in seen_g and isinstance(im, str) and im.startswith("https://"):
+                    seen_g.add(im)
+                    extra_gallery.append(im)
+                    if len(extra_gallery) >= 5:
+                        break
+
             rec: dict[str, Any] = {
                 "id": f"{item['vendor_id']}_{item['source_id']}",
                 "category": cat,
@@ -1162,6 +1172,8 @@ def main() -> None:
                 "palette": palette,
                 "_palette_matched": palette_matched,
             }
+            if extra_gallery:
+                rec["images"] = extra_gallery
 
             if cat == "board":
                 rec["form_factor"] = detect_form_factor(title, blob)
