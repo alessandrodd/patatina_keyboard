@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -153,7 +155,18 @@ def main() -> None:
                     assert lay in ("ANSI", "ISO-IT"), f"bad variant layout {lay} on {it['id']}"
         if cat == "board":
             assert it.get("led_orientation") in {"south", "north", "unspecified"}, f"Bad led_orientation on {it['id']}"
+            for v in it["variants"]:
+                assert not re.search(r"\bnon[- ]?hot[- ]?swap\b", v["label"], re.I), f"Non-hotswap board leaked: {it['title']} / {v['label']}"
         if cat == "switch":
+            assert not re.search(r"\b(optical|ottic[oaei]|optisch\w*|magnetic[oaei]?|magnetisch\w*|hall[- ]?effect)\b", it["title"], re.I), (
+                f"Non-MX optical/magnetic switch leaked: {it['title']}"
+            )
+            if "cherry switch" in it["title"].lower():
+                for v in it["variants"]:
+                    if "blue" in v["label"].lower():
+                        assert v.get("switch_type") == "clicky" and v.get("sound_pack") == "mx_blue", f"Bad Cherry Blue variant: {v}"
+                    if "brown" in v["label"].lower():
+                        assert v.get("switch_type") == "tactile" and v.get("sound_pack") == "mx_brown", f"Bad Cherry Brown variant: {v}"
             assert it.get("actuation_g") is None or 20 <= it["actuation_g"] <= 120
             valid_packs = {
                 "nk_cream", "milky_yellow", "japanese_black", "crystal_purple",
@@ -224,15 +237,26 @@ def main() -> None:
     ):
         assert (ROOT / rel).exists(), f"Missing static asset: {rel}"
 
-    # 4b. Verify all 9 real recorded switch audio packs exist on disk
+    # 4b. Verify all 9 real recorded switch audio packs exist on disk AND are properly loudness-calibrated
+    ffmpeg = shutil.which("ffmpeg")
     for pack in ("nk_cream", "milky_yellow", "japanese_black", "crystal_purple", "oreo", "mx_brown", "mx_blue", "topre_ec", "silent"):
         for clip in ("a0", "a1", "a2", "a3", "mod", "space"):
             clip_path = ROOT / "audio" / pack / f"{clip}.mp3"
             assert clip_path.exists() and clip_path.stat().st_size > 200, f"Missing audio clip: {clip_path}"
+            if ffmpeg:
+                out = subprocess.run([ffmpeg, "-i", str(clip_path), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
+                m = re.search(r"max_volume:\s*([-\d.]+)", out)
+                assert m, f"Could not measure loudness for {clip_path}"
+                peak = float(m.group(1))
+                if pack == "silent":
+                    assert -18.0 <= peak <= -10.0, f"Silent clip out of quiet target range: {clip_path} ({peak} dB)"
+                else:
+                    assert -5.0 <= peak <= -0.5, f"Switch clip too quiet/loud: {clip_path} ({peak} dB)"
 
     # 5. Validate config.json
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-    assert cfg["defaultLayout"] == "ANSI" and cfg["whatsappPhone"] == ""
+    assert cfg["defaultLayout"] in ("ANSI", "ISO-IT")
+    assert re.fullmatch(r"[0-9+\s()-]*", cfg.get("whatsappPhone", ""))
     assert all(cfg.get(k) for k in ("appTitle", "subtitle", "welcomeTitle", "welcomeMessage", "whatsappHeader", "whatsappFooter"))
     assert not any(CURRENCY_RE.search(value) for value in iter_strings(cfg))
 

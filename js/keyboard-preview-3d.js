@@ -207,17 +207,16 @@ function makeLcdScreenTexture(THREE, accentHex) {
   return tex;
 }
 
-/** Cute sleeping-cat face canvas texture for the YUNZII C68 top silhouette. */
+/** Cute sleeping-cat face canvas texture with soft transparent oval edges for the YUNZII C68 top silhouette. */
 function makeSleepingCatTexture(THREE, caseHex) {
   const canvas = document.createElement("canvas");
   canvas.width = 160;
   canvas.height = 96;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = caseHex;
-  ctx.fillRect(0, 0, 160, 96);
+  ctx.clearRect(0, 0, 160, 96);
 
   // Rosy cheeks
-  ctx.fillStyle = "rgba(244, 152, 174, 0.55)";
+  ctx.fillStyle = "rgba(244, 152, 174, 0.62)";
   ctx.beginPath();
   ctx.ellipse(42, 58, 12, 7, 0, 0, Math.PI * 2);
   ctx.ellipse(118, 58, 12, 7, 0, 0, Math.PI * 2);
@@ -225,7 +224,7 @@ function makeSleepingCatTexture(THREE, caseHex) {
 
   // Peaceful closed sleeping eyes + tiny w-smile
   ctx.strokeStyle = legendOn(caseHex, "#4A3A40");
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 4.8;
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.arc(54, 46, 11, 0.15 * Math.PI, 0.85 * Math.PI);
@@ -950,18 +949,19 @@ export class KeyboardPreview3D {
 
       // Layer 1: Clear bottom acrylic base plate
       const botGeo = this._track(new THREE.ExtrudeGeometry(createRoundedRectShape(THREE, kbW - 0.08, kbD - 0.08, outerR), {
-        depth: 0.15, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2,
+        depth: 0.14, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2,
       }));
       botGeo.rotateX(-Math.PI / 2);
       botGeo.translate(0, 0.03, 0);
       const botMesh = new THREE.Mesh(botGeo, caseMat);
       botMesh.castShadow = true;
       botMesh.receiveShadow = true;
+      botMesh.renderOrder = 1;
       kbGroup.add(botMesh);
 
-      // Layer 2: Frosted glowing RGB diffuser middle layer
+      // Layer 2: Frosted glowing RGB diffuser middle layer (clean gap above bottom bevel)
       const diffGeo = this._track(new THREE.ExtrudeGeometry(createRoundedRectShape(THREE, kbW - 0.02, kbD - 0.02, outerR), {
-        depth: 0.15, bevelEnabled: false,
+        depth: 0.14, bevelEnabled: false,
       }));
       diffGeo.rotateX(-Math.PI / 2);
       const diffMat = this._track(new THREE.MeshStandardMaterial({
@@ -971,30 +971,32 @@ export class KeyboardPreview3D {
         roughness: 0.32,
         transparent: true,
         opacity: 0.84,
+        depthWrite: false,
       }));
       const diffMesh = new THREE.Mesh(diffGeo, diffMat);
       diffMesh.position.y = 0.22;
+      diffMesh.renderOrder = 2;
       kbGroup.add(diffMesh);
 
       // Layer 3: Visible inner switch plate sitting above diffuser
       const innerPlateMat = this._track(new THREE.MeshStandardMaterial({
         color: 0xf4f7fb, roughness: 0.35, metalness: 0.25,
       }));
-      const innerPlate = new THREE.Mesh(this._track(new THREE.BoxGeometry(plateW + 0.24, 0.09, plateD + 0.24)), innerPlateMat);
-      innerPlate.position.y = 0.43;
+      const innerPlate = new THREE.Mesh(this._track(new THREE.BoxGeometry(plateW + 0.24, 0.08, plateD + 0.24)), innerPlateMat);
+      innerPlate.position.y = 0.42;
       innerPlate.receiveShadow = true;
       kbGroup.add(innerPlate);
 
-      // Layer 4: Stacked clear acrylic mid-spacer frame (hollow perimeter)
+      // Layer 4: Stacked clear acrylic mid-spacer frame (0.45..0.60, clean gap below top bevel at 0.63)
       const frameShape = createRoundedFrameShape(THREE, kbW, kbD, outerR, plateW + 0.08, plateD + 0.08, innerR);
-      const midRingGeo = this._track(new THREE.ExtrudeGeometry(frameShape, { depth: 0.16, bevelEnabled: false }));
+      const midRingGeo = this._track(new THREE.ExtrudeGeometry(frameShape, { depth: 0.15, bevelEnabled: false }));
       midRingGeo.rotateX(-Math.PI / 2);
       const midRing = new THREE.Mesh(midRingGeo, caseMat);
-      midRing.position.y = 0.47;
-      midRing.renderOrder = 2;
+      midRing.position.y = 0.45;
+      midRing.renderOrder = 3;
       kbGroup.add(midRing);
 
-      // Layer 5: Clear bevelled top acrylic bezel frame
+      // Layer 5: Clear bevelled top acrylic bezel frame (bevel starts at 0.63)
       const topFrameGeo = this._track(new THREE.ExtrudeGeometry(frameShape, {
         depth: 0.17, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2,
       }));
@@ -1002,16 +1004,17 @@ export class KeyboardPreview3D {
       const topFrame = new THREE.Mesh(topFrameGeo, caseMat);
       topFrame.position.y = 0.67;
       topFrame.castShadow = true;
-      topFrame.renderOrder = 3;
+      topFrame.renderOrder = 4;
       kbGroup.add(topFrame);
 
-      // Subtle frosted seam lines between stacked layers for crystal readability
-      const seamMat = this._track(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }));
-      for (const sy of [0.21, 0.38, 0.65]) {
-        const seamGeo = this._track(new THREE.ExtrudeGeometry(frameShape, { depth: 0.018, bevelEnabled: false }));
+      // Subtle frosted seam lines in the gaps between stacked layers
+      const seamMat = this._track(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.48, depthWrite: false }));
+      for (const sy of [0.205, 0.37, 0.61]) {
+        const seamGeo = this._track(new THREE.ExtrudeGeometry(frameShape, { depth: 0.014, bevelEnabled: false }));
         seamGeo.rotateX(-Math.PI / 2);
         const seam = new THREE.Mesh(seamGeo, seamMat);
         seam.position.y = sy;
+        seam.renderOrder = 5;
         kbGroup.add(seam);
       }
 
@@ -1119,12 +1122,19 @@ export class KeyboardPreview3D {
       headMesh.receiveShadow = true;
       catGroup.add(headMesh);
 
-      // Painted sleeping face decal resting gently on the sloped front-top of the cat's head
+      // Transparent sleeping-face decal positioned cleanly proud of the curved crown (zero sphere occlusion)
       const faceTex = this._track(makeSleepingCatTexture(THREE, caseColor));
-      const faceMat = this._track(new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.6 }));
-      const faceMesh = new THREE.Mesh(this._track(new THREE.PlaneGeometry(1.72, 1.02)), faceMat);
-      faceMesh.rotation.x = -Math.PI / 2 + 0.36;
-      faceMesh.position.set(0, 0.72, 0.22);
+      const faceMat = this._track(new THREE.MeshStandardMaterial({
+        map: faceTex,
+        transparent: true,
+        roughness: 0.6,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      }));
+      const faceMesh = new THREE.Mesh(this._track(new THREE.PlaneGeometry(1.56, 0.92)), faceMat);
+      faceMesh.rotation.x = -Math.PI / 2 + 0.42;
+      faceMesh.position.set(0, 0.82, 0.34);
       catGroup.add(faceMesh);
 
       // Little ears & tiny resting front paws

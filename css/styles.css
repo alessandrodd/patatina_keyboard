@@ -794,6 +794,9 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  max-height: clamp(96px, 24vh, 215px);
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .build-pick-row {
@@ -1504,6 +1507,12 @@ textarea {
 
 .btn-hear:hover:not(:disabled) {
   background: #fbdce2;
+}
+
+.btn-hear.is-playing {
+  background: var(--berry);
+  border-color: var(--berry);
+  color: #ffffff;
 }
 
 .btn-hear:disabled {

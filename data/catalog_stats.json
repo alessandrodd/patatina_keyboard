@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-21T04:40:25.356156+00:00",
+  "generated_at": "2026-12-21T05:41:30.888253+00:00",
   "total_items": 1323,
-  "catalog_size_kb": 1342.6,
+  "catalog_size_kb": 1346.6,
   "by_category": {
     "board": 261,
     "keycap": 335,
@@ -15,9 +15,9 @@
   "by_vendor": {
     "YUNZII": 232,
     "CandyKeys": 162,
-    "Keychron Italia": 148,
-    "Keychron Germany": 133,
-    "MonacoKeys": 118,
+    "Keychron Italia": 145,
+    "Keychron Germany": 131,
+    "MonacoKeys": 123,
     "KEYGEM": 95,
     "Akko EU": 91,
     "Eloquent Clicks": 83,
@@ -42,8 +42,8 @@
     "cute_cat_bear_items": 139
   },
   "rejected": {
-    "unclassified_or_excluded": 2827,
-    "oos_or_over_budget:switch": 528,
+    "unclassified_or_excluded": 2835,
+    "oos_or_over_budget:switch": 525,
     "oos_or_over_budget:stabilizer": 23,
     "oos_or_over_budget:board": 836,
     "no_image:switch": 2,

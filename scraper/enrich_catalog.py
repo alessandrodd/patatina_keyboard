@@ -580,6 +580,8 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     ):
         led_orientation = "south"
 
+    has_backlight = not bool(re.search(r"\b(8bitdo retro|rainy\s?75\s+lite)\b", tlow))
+
     return {
         "mount_style": mount,
         "sandwich_foam": "sandwich foam" in low,
@@ -592,6 +594,7 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
         "socket_type": socket_type,
         "translucent": translucent,
         "led_orientation": led_orientation,
+        "has_backlight": has_backlight,
     }
 
 
@@ -722,7 +725,7 @@ def detect_keycap_meta(title: str, blob: str) -> dict[str, Any]:
     elif re.search(r"\b(polycarbonate|translucent|transparent|clear|pudding|acrylic|ceramic)\b", tlow):
         material = "PC / Clear"
 
-    shine_through = bool(re.search(r"\b(shine[- ]?through|backlit|pudding|retroilluminat[ioe]|transparent|translucent)\b", tlow))
+    shine_through = bool(re.search(r"\b(shine[- ]?through|backlit|pudding|retroilluminat[ioe])\b", tlow))
     socket_type = "low_profile" if profile == "Low-Profile" else "mx"
 
     return {
@@ -788,8 +791,11 @@ def classify_product(item: dict[str, Any]) -> str | None:
     if NON_KEYBOARD_RE.search(f"{title} {pt}"):
         return None
 
-    # Incompatible switch technologies and non-mechanical keyboards.
-    if re.search(r"\b(he|optical|ottici|tmr|magnetic|magnetici|actto|keychron b\d+|is0gr2)\b", tlow):
+    # Incompatible switch technologies and non-mechanical keyboards (EN / IT / DE).
+    if re.search(
+        r"\b(he|optical|ottic[oaei]|optisch\w*|tmr|magnetic[oaei]?|magnetisch\w*|inductive|actto|keychron b\d+|is0gr2)\b",
+        tlow,
+    ):
         return None
 
     # 1. Deskmats (check BEFORE artisan because 'Artisan FX' is a famous mousepad brand!)
@@ -939,6 +945,8 @@ def pick_best_variants(item: dict[str, Any], cat: str, max_price_eur: float) -> 
             continue
         if vtitle.lower() in ("default title", "default"):
             vtitle = "Standard"
+        if cat == "board" and re.search(r"\b(non[- ]?hot[- ]?swap|soldered|saldat[oaei])\b", vtitle, re.I):
+            continue
         if cat == "board" and BOARD_SUBPART_VARIANT_RE.search(vtitle) and not re.search(r"\b(case\b|kit\b|barebone|assembled|keyboard)\b", vtitle, re.I):
             continue
         v_layouts: list[str] | None = None
@@ -989,6 +997,8 @@ def enrich_option(item: dict[str, Any], option: dict[str, Any]) -> None:
             option["profile_height"] = "low" if label.lower() == "choc" else "high"
         if re.search(r"\bbare ?bones?\b", label, re.I):
             option["build_type"] = "barebone"
+        if re.search(r"\brainy\s?75\b", item["title"], re.I) and re.search(r"\blite\b", label, re.I):
+            option["has_backlight"] = False
     if cat == "switch":
         kind = None
         if re.search(r"\bsilent\b", label, re.I):
@@ -998,7 +1008,7 @@ def enrich_option(item: dict[str, Any], option: dict[str, Any]) -> None:
                 if re.search(rf"\b{name}\b", label, re.I):
                     kind = name
                     break
-            if not kind and re.search(r"\b(cherry mx|gateron|outemu|keychron)\b", item["title"], re.I):
+            if not kind and re.search(r"\b(cherry(?:\s+mx)?|gateron|outemu|keychron|kailh)\b", item["title"], re.I):
                 if re.search(r"\b(blue|blau|blu|phantomblau)\b", label, re.I):
                     kind = "clicky"
                 elif re.search(r"\b(brown|braun|marrone|banana|banane)\b", label, re.I):

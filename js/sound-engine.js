@@ -41,6 +41,8 @@ export class SwitchSoundEngine {
     this.activeVoices = 0;
     this.demoTimers = [];
     this.demoId = 0;
+    this._activeDemoEnd = null;
+    this._unlocked = false;
     this.rawCache = new Map(); // relative URL -> Promise<ArrayBuffer | null>
     this.decodedPacks = new Map(); // packId -> Record<string, AudioBuffer>
     this.decodingPacks = new Map(); // packId -> Promise<Record<string, AudioBuffer> | null>
@@ -63,10 +65,15 @@ export class SwitchSoundEngine {
   }
 
   stopDemo() {
-    this.demoId++; // Invalidate pending decode callbacks as well as scheduled notes.
+    this.demoId++; // Invalidate pending resume/decode callbacks as well as scheduled notes.
     this.demoTimers.forEach((timer) => clearTimeout(timer));
     this.demoTimers.length = 0;
     this._pendingArgs = null;
+    if (this._activeDemoEnd) {
+      const endCb = this._activeDemoEnd;
+      this._activeDemoEnd = null;
+      endCb();
+    }
   }
 
   /** Pre-fetch raw MP3 bytes (safe before first gesture) and decode if AudioContext is ready. */
@@ -79,12 +86,27 @@ export class SwitchSoundEngine {
     for (const clip of CLIP_FILES) this._fetchClip(packId, clip);
   }
 
-  // Prepare on a sound-producing gesture, or on typing-field focus before the software keyboard opens.
+  // Unlock & resume synchronously inside a user gesture; return both resume and decode promises.
   prepare(packOrProfile) {
     const ctx = this._ensureContext();
-    if (!ctx) return;
-    if (ctx.state !== "running") ctx.resume().catch(() => {});
-    return this.preload(packOrProfile);
+    if (!ctx) return null;
+    if (!this._unlocked) {
+      try {
+        const silentBuf = ctx.createBuffer(1, 1, ctx.sampleRate);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+        this._unlocked = true;
+      } catch {
+        // ignore unlock errors
+      }
+    }
+    const resumePromise = ctx.state === "running"
+      ? Promise.resolve(true)
+      : ctx.resume().then(() => ctx === this.ctx && ctx.state === "running").catch(() => false);
+    const decodePromise = this.preload(packOrProfile) || Promise.resolve(null);
+    return { resumePromise, decodePromise };
   }
 
   _fetchClip(packId, clip) {
@@ -352,28 +374,58 @@ export class SwitchSoundEngine {
   }
 
   /**
-   * Play a natural 5-key demo riff when clicking "Hear" on a switch card.
-   * Awaits decoding of the real switch pack briefly (if not yet decoded) so even the first click plays the real recording!
+   * Play a natural 5-key demo riff when clicking "Listen" on a switch card.
+   * Awaits AudioContext resume first so slow mobile/Safari unlocks never drop notes,
+   * and applies an independent 250 ms decode deadline for instant responsiveness.
    */
-  playDemoSequence(packOrProfile = "nk_cream", caseMaterial = "aluminum") {
+  playDemoSequence(packOrProfile = "nk_cream", caseMaterial = "aluminum", callbacks = {}) {
     this.stopDemo();
-    if (this.muted || document.hidden) return;
+    if (this.muted || document.hidden) {
+      callbacks.onError?.();
+      return;
+    }
     const packId = resolvePackId(packOrProfile);
     const demoId = this.demoId;
-    const ready = this.prepare(packId); // Resume within the user gesture.
-    if (!ready) return;
+    const prep = this.prepare(packId); // Resume + unlock synchronously inside user gesture.
+    if (!prep) {
+      callbacks.onError?.();
+      return;
+    }
 
-    let started = false;
-    const runRiff = () => {
-      if (started || demoId !== this.demoId || this.muted || document.hidden) return;
-      started = true;
-      this.play(packId, "alpha", caseMaterial);
-      ["alpha", "alpha", "mod", "space"].forEach((kind, i) => {
-        this.demoTimers.push(setTimeout(() => this.play(packId, kind, caseMaterial), (i + 1) * 105));
-      });
+    const finishDemo = () => {
+      if (this._activeDemoEnd === finishDemo) this._activeDemoEnd = null;
+      callbacks.onEnd?.();
+    };
+    this._activeDemoEnd = finishDemo;
+    callbacks.onStart?.();
+
+    const startRiffClock = () => {
+      let started = false;
+      const runRiff = () => {
+        if (started || demoId !== this.demoId || this.muted || document.hidden) return;
+        started = true;
+        this.play(packId, "alpha", caseMaterial);
+        ["alpha", "alpha", "mod", "space"].forEach((kind, i) => {
+          this.demoTimers.push(setTimeout(() => {
+            if (demoId === this.demoId) this.play(packId, kind, caseMaterial);
+          }, (i + 1) * 110));
+        });
+        this.demoTimers.push(setTimeout(() => {
+          if (demoId === this.demoId) finishDemo();
+        }, 560));
+      };
+      prep.decodePromise.then(runRiff);
+      this.demoTimers.push(setTimeout(runRiff, 250));
     };
 
-    ready.then(runRiff);
-    this.demoTimers.push(setTimeout(runRiff, 250));
+    prep.resumePromise.then((running) => {
+      if (demoId !== this.demoId || this.muted || document.hidden) return;
+      if (!running) {
+        finishDemo();
+        callbacks.onError?.();
+        return;
+      }
+      startRiffClock();
+    });
   }
 }

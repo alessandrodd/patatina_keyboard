@@ -334,9 +334,9 @@ function getCompatWarnings() {
     warnings.push(`Keycap mismatch: the board is ${socket(board.socket_type)}, the keycaps are ${socket(kc.socket_type)}.`);
   }
   if (board?.led_orientation === "north" && board.socket_type === "mx" && kc?.profile === "Cherry") {
-    warnings.push("North-facing LED board with Cherry-profile keycaps: middle-row keys can occasionally rub unless paired with long-pole switches (MOA, OEM, XDA or SA avoid this).");
+    warnings.push("North-facing switch orientation with Cherry-profile keycaps: middle-row keys can occasionally rub unless paired with long-pole switches (MOA, OEM, XDA or SA avoid this).");
   }
-  if (board?.led_orientation === "south" && kc?.shine_through) {
+  if (board?.led_orientation === "south" && board.has_backlight !== false && kc?.shine_through) {
     warnings.push("South-facing LEDs make top-legend shine-through keycaps dimmer than on a north-facing board (they still fit fine).");
   }
   return warnings;
@@ -439,7 +439,7 @@ function encodeShareUrl() {
     if (val) compact.s[slot] = val;
   }
   const encoded = toBase64Url(JSON.stringify(compact));
-  const base = window.location.href.split("#")[0];
+  const base = `${window.location.origin}${window.location.pathname}`;
   return `${base}#build=${encoded}`;
 }
 
@@ -1020,10 +1020,10 @@ function renderAdvancedFilters() {
         ["wireless", "Wireless"],
         ["cute", "Cute & pastel"],
       ]) +
-      section("LED / PCB orientation", "ledOrientation", [
+      section("Switch / LED orientation", "ledOrientation", [
         ["all", "Any"],
         ["south", "South-facing (all keycaps)"],
-        ["north", "North-facing (shine-through)"],
+        ["north", "North-facing"],
       ]);
   } else if (cat === "switch") {
     bar.innerHTML =
@@ -1106,8 +1106,8 @@ function buildItemTags(item) {
     if (item.profile_height === "low") tags.push("Low-Profile");
     if (item.has_knob) tags.push("Knob");
     if (item.wireless) tags.push("Wireless");
-    if (item.led_orientation === "south") tags.push("South-facing LED");
-    else if (item.led_orientation === "north") tags.push("North-facing LED");
+    if (item.led_orientation === "south") tags.push(item.has_backlight === false ? "South-facing PCB" : "South-facing LED");
+    else if (item.led_orientation === "north") tags.push(item.has_backlight === false ? "North-facing PCB" : "North-facing LED");
   } else if (item.category === "switch") {
     if (item.switch_type) tags.push(item.switch_type[0].toUpperCase() + item.switch_type.slice(1));
     tags.push(SOUND_DESCRIPTIONS[item.sound_profile] || item.sound_profile);
@@ -1152,6 +1152,35 @@ function buildCompactMeta(item) {
     bits.push(item.vendor);
   }
   return bits.filter(Boolean).slice(0, 3).join(" · ");
+}
+
+let syncMuteUI = () => {};
+
+function playSwitchDemo(btn, packId, defaultLabel = "Listen") {
+  if (!(window.AudioContext || window.webkitAudioContext)) {
+    flashButton(btn.querySelector("span") || btn, "No audio", defaultLabel);
+    return;
+  }
+  // If user explicitly clicks Listen while muted, unmute immediately so audio always responds!
+  if (sound.muted) {
+    sound.muted = false;
+    syncMuteUI();
+  }
+  const labelEl = btn.querySelector("span") || btn;
+  sound.playDemoSequence(packId, activeCaseMaterial(), {
+    onStart: () => {
+      btn.classList.add("is-playing");
+      labelEl.textContent = "Playing…";
+    },
+    onEnd: () => {
+      btn.classList.remove("is-playing");
+      labelEl.textContent = defaultLabel;
+    },
+    onError: () => {
+      btn.classList.remove("is-playing");
+      flashButton(labelEl, "Blocked", defaultLabel);
+    },
+  });
 }
 
 function toggleSelectPart(cat, itemId, variantLabel) {
@@ -1210,14 +1239,14 @@ function renderCatalog() {
         return `
           <article class="switch-row ${isPickedExact ? "is-selected" : ""}" data-item-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}">
             <button type="button" class="switch-thumb-btn" data-open-detail="${escHtml(item.id)}" aria-label="Details for ${escHtml(item.title)}">
-              <img src="${escHtml(thumbUrl(resolved.image, 200))}" alt="" loading="lazy" decoding="async"/>
+              <img src="${escHtml(thumbUrl(resolved.image, 200))}" data-fallback-src="${escHtml(item.image)}" alt="" loading="lazy" decoding="async"/>
             </button>
             <div class="switch-info">
               <button type="button" class="switch-title-btn" data-open-detail="${escHtml(item.id)}" title="${escHtml(item.title)}">${escHtml(item.title)}</button>
               <div class="switch-sub">${escHtml(buildCompactMeta(resolved))}</div>
             </div>
             <div class="switch-actions">
-              <button type="button" class="btn-hear" data-hear-pack="${escHtml(packId)}" aria-label="Listen to ${escHtml(item.title)}" title="Play recorded reference sample" ${sound.muted ? "disabled" : ""}>
+              <button type="button" class="btn-hear" data-hear-pack="${escHtml(packId)}" aria-label="Listen to ${escHtml(item.title)}" title="Play reference sample (${escHtml(SOUND_PACK_META[packId]?.short || packId)})">
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>
                 <span>Listen</span>
               </button>
@@ -1247,7 +1276,7 @@ function renderCatalog() {
         return `
           <article class="part-card ${isPickedExact ? "is-selected" : ""}" data-item-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}">
             <button type="button" class="part-media-btn" data-open-detail="${escHtml(item.id)}" aria-label="View details for ${escHtml(item.title)}">
-              <img src="${escHtml(thumbUrl(resolved.image, 520))}" alt="" loading="lazy" decoding="async"/>
+              <img src="${escHtml(thumbUrl(resolved.image, 520))}" data-fallback-src="${escHtml(item.image)}" alt="" loading="lazy" decoding="async"/>
               ${showDots ? `<div class="palette-dots" aria-hidden="true"><span style="background:${escHtml(firstColor)}"></span><span style="background:${escHtml(resolved.palette.mod)}"></span><span style="background:${escHtml(resolved.palette.accent)}"></span></div>` : ""}
               ${compatOk ? "" : `<span class="compat-warn-badge">Check fit</span>`}
             </button>
@@ -1278,13 +1307,15 @@ function renderCatalog() {
 
   grid.querySelectorAll("[data-pick-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      toggleSelectPart(cat, btn.dataset.pickId, btn.dataset.option);
+      const id = btn.dataset.pickId;
+      toggleSelectPart(cat, id, btn.dataset.option);
+      grid.querySelector(`[data-pick-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
     });
   });
 
   grid.querySelectorAll("[data-hear-pack]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      sound.playDemoSequence(btn.dataset.hearPack, activeCaseMaterial());
+      playSwitchDemo(btn, btn.dataset.hearPack, "Listen");
     });
   });
 
@@ -1340,6 +1371,7 @@ function renderPartDetail() {
   img.classList.remove("is-broken");
   img.parentElement.classList.remove("img-failed");
   delete img.dataset.retried;
+  img.dataset.fallbackSrc = item.image || "";
   img.src = thumbUrl(resolved.image, 800);
 
   document.getElementById("detailVendor").textContent = `${item.vendor} · ${item.country}`;
@@ -1395,8 +1427,11 @@ function renderPartDetail() {
     if (cat === "switch") {
       const packId = resolvePackId(resolved.sound_pack || resolved.sound_profile);
       hearBtn.hidden = false;
-      hearBtn.disabled = sound.muted;
-      hearBtn.onclick = () => sound.playDemoSequence(packId, activeCaseMaterial());
+      hearBtn.disabled = false;
+      hearBtn.classList.remove("is-playing");
+      const hearLabel = hearBtn.querySelector("span");
+      if (hearLabel) hearLabel.textContent = "Listen to sample";
+      hearBtn.onclick = () => playSwitchDemo(hearBtn, packId, "Listen to sample");
       soundNote.hidden = false;
       soundNote.textContent = `Reference sample: ${SOUND_PACK_META[packId]?.label || packId}. Open YouTube for recordings of this exact switch.`;
     } else {
@@ -1408,30 +1443,34 @@ function renderPartDetail() {
     soundNote.hidden = true;
   }
 
-  // Choose / Remove CTA
+  // Choose / Update / Remove CTA (commits explicitly; browsing options stays a draft until clicked)
   const sel = appState.selection[cat];
-  const isChosen = sel?.id === item.id && sel.variantLabel === variantLabel;
+  const isChosenSame = sel?.id === item.id && sel.variantLabel === variantLabel;
+  const isChosenOther = sel?.id === item.id && sel.variantLabel !== variantLabel;
   const chooseBtn = document.getElementById("detailChooseBtn");
-  chooseBtn.textContent = isChosen ? "✓ Chosen · Remove from build" : "Choose this part";
-  chooseBtn.classList.toggle("is-chosen", isChosen);
+  chooseBtn.textContent = isChosenSame
+    ? "✓ Chosen · Remove from build"
+    : isChosenOther
+      ? "Update to this option"
+      : "Choose this part";
+  chooseBtn.classList.toggle("is-chosen", isChosenSame);
   chooseBtn.onclick = () => {
-    toggleSelectPart(cat, item.id, variantLabel);
+    const itemId = item.id;
+    toggleSelectPart(cat, itemId, variantLabel);
     closeModal("partDetailModal");
+    document.querySelector(`#catalogGrid [data-pick-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
   };
 }
 
 function selectDetailVariant(newLabel) {
   if (!detailState) return;
+  sound.stopDemo();
   detailState.variantLabel = newLabel;
   const { item } = detailState;
   appState.cardVariant.set(item.id, newLabel);
-  if (appState.selection[item.category]?.id === item.id) {
-    appState.selection[item.category] = { id: item.id, variantLabel: newLabel };
-    saveStateLocal();
-    renderStage();
-    renderCatalog();
-  }
   renderPartDetail();
+  // Keep focus on the newly selected chip if using keyboard navigation
+  document.querySelector(`#detailVariantChips [data-dvar="${CSS.escape(newLabel)}"]`)?.focus({ preventScroll: true });
 }
 
 function renderAll() {
@@ -1514,10 +1553,10 @@ function applySurpriseBuild() {
 
 const modalReturnFocus = new Map();
 
-function openModal(id) {
+function openModal(id, returnTarget = null) {
   const modal = document.getElementById(id);
   if (!modal) return;
-  modalReturnFocus.set(id, document.activeElement);
+  modalReturnFocus.set(id, returnTarget || document.activeElement);
   modal.hidden = false;
   document.body.classList.add("modal-open");
   const card = modal.querySelector(".modal-card");
@@ -1536,7 +1575,12 @@ function closeModal(id) {
       // ignore
     }
   }
-  if (id === "partDetailModal") detailState = null;
+  if (id === "partDetailModal") {
+    const closedItem = detailState?.item;
+    detailState = null;
+    // Sync catalog row to any variant the user previewed in the detail sheet
+    if (closedItem && closedItem.category === activeCategory()) renderCatalog();
+  }
   if (!document.querySelector(".modal-backdrop:not([hidden])")) {
     document.body.classList.remove("modal-open");
     for (const el of document.querySelectorAll("body > header, body > main, body > aside, #mobileMiniStage")) el.inert = false;
@@ -1602,16 +1646,24 @@ function refreshFinishModalContent() {
   msgPreview.textContent = payload.text;
   if (payload.mode === "full") waBtn.removeAttribute("aria-describedby");
   else waBtn.setAttribute("aria-describedby", "waLengthNote");
-  waBtn.href = buildWhatsAppUrl(payload.text);
-
   if (payload.tooLong) {
+    const phone = (appState.config.whatsappPhone || "").replace(/[^0-9]/g, "");
+    waBtn.href = phone ? `https://wa.me/${phone}` : "https://wa.me/";
+    const waSpan = waBtn.querySelector("span");
+    if (waSpan) waSpan.textContent = "Open WhatsApp (paste copied text)";
     lengthNote.hidden = false;
     lengthNote.textContent =
-      "This build is so big that WhatsApp may cut the link short. Tap “Copy text” and paste it into the chat to be safe.";
+      "This build is too long for a pre-filled WhatsApp link. Tap “Copy text” below, then open WhatsApp and paste it.";
   } else if (payload.mode !== "full") {
+    waBtn.href = buildWhatsAppUrl(payload.text);
+    const waSpan = waBtn.querySelector("span");
+    if (waSpan) waSpan.textContent = "Send on WhatsApp";
     lengthNote.hidden = false;
     lengthNote.textContent = "Shortened a little so the WhatsApp link keeps working. “Copy text” has the full details.";
   } else {
+    waBtn.href = buildWhatsAppUrl(payload.text);
+    const waSpan = waBtn.querySelector("span");
+    if (waSpan) waSpan.textContent = "Send on WhatsApp";
     lengthNote.hidden = true;
   }
 }
@@ -1668,7 +1720,18 @@ function installImageFallback() {
       if (!(img instanceof HTMLImageElement)) return;
       if (img.dataset.retried !== "1" && img.src.includes("width=")) {
         img.dataset.retried = "1";
-        img.src = img.src.replace(/([?&])width=\d+&?/, "$1").replace(/[?&]$/, "");
+        try {
+          const u = new URL(img.src);
+          u.searchParams.delete("width");
+          img.src = u.href;
+        } catch {
+          img.src = img.src.replace(/([?&])width=\d+&?/, "$1").replace(/[?&]$/, "");
+        }
+        return;
+      }
+      if (img.dataset.fallbackSrc && img.dataset.fallbackUsed !== "1" && img.dataset.fallbackSrc !== img.src) {
+        img.dataset.fallbackUsed = "1";
+        img.src = img.dataset.fallbackSrc;
         return;
       }
       img.classList.add("is-broken");
@@ -1800,16 +1863,13 @@ async function init() {
     });
   });
 
-  // Sound mute toggle
+  // Sound mute toggle (uses toggleAttribute on inline SVG icons for full cross-browser support)
   const muteBtn = document.getElementById("muteSoundBtn");
-  const syncMuteUI = () => {
+  syncMuteUI = () => {
     muteBtn.classList.toggle("is-muted", sound.muted);
     muteBtn.setAttribute("aria-pressed", String(!sound.muted));
-    muteBtn.querySelector(".icon-sound-on").hidden = sound.muted;
-    muteBtn.querySelector(".icon-sound-off").hidden = !sound.muted;
-    document.querySelectorAll("[data-hear-pack]").forEach((btn) => { btn.disabled = sound.muted; });
-    const detailHear = document.getElementById("detailHearBtn");
-    if (detailHear) detailHear.disabled = sound.muted;
+    muteBtn.querySelector(".icon-sound-on")?.toggleAttribute("hidden", sound.muted);
+    muteBtn.querySelector(".icon-sound-off")?.toggleAttribute("hidden", !sound.muted);
   };
   if (!(window.AudioContext || window.webkitAudioContext)) {
     sound.muted = true;
@@ -1908,7 +1968,12 @@ async function init() {
     vendorSelect.value = "all";
     document.getElementById("compatToggle").checked = true;
     document.getElementById("personalNoteInput").value = "";
-    document.getElementById("manualCopy").hidden = true;
+    const manualCopyEl = document.getElementById("manualCopy");
+    manualCopyEl.value = "";
+    manualCopyEl.hidden = true;
+    document.getElementById("whatsappPreviewText").textContent = "";
+    document.getElementById("sendWhatsAppBtn").href = "https://wa.me/";
+    document.getElementById("finishPartsList").innerHTML = "";
 
     for (const mid of ["finishModal", "partDetailModal"]) {
       const m = document.getElementById(mid);
@@ -1949,21 +2014,18 @@ async function init() {
     e.currentTarget.textContent = zoomed ? "Fit keys" : "Zoom keys";
   });
 
-  // Mobile sticky mini-preview observer
+  // Mobile sticky mini-preview observer + resize recomputation
   const stageCard = document.getElementById("preview");
   const miniStage = document.getElementById("mobileMiniStage");
   if ("IntersectionObserver" in window && stageCard && miniStage) {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        const isSmall = window.matchMedia("(max-width: 1023px)").matches;
-        miniStage.hidden = !isSmall || entry.isIntersecting || entry.boundingClientRect.top > 0;
-      },
-      { threshold: 0.05 }
-    );
+    const updateMiniVisibility = () => {
+      const isSmall = window.matchMedia("(max-width: 1023px)").matches;
+      const rect = stageCard.getBoundingClientRect();
+      miniStage.hidden = !isSmall || rect.bottom > 16;
+    };
+    const observer = new IntersectionObserver(updateMiniVisibility, { threshold: [0, 0.05] });
     observer.observe(stageCard);
-    window.addEventListener("resize", () => {
-      if (!window.matchMedia("(max-width: 1023px)").matches) miniStage.hidden = true;
-    });
+    window.addEventListener("resize", updateMiniVisibility);
   }
   document.getElementById("miniStageExpandBtn").addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2057,7 +2119,7 @@ async function init() {
   document.getElementById("inspireBtn").addEventListener("click", applySurpriseBuild);
   document.getElementById("openGiftNoteBtn").addEventListener("click", () => {
     closeHeaderMenu();
-    openModal("welcomeModal");
+    openModal("welcomeModal", menuBtn);
   });
   document.getElementById("resetAllBtn").addEventListener("click", resetEverything);
 
