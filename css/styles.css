@@ -531,7 +531,7 @@ textarea {
   height: 100%;
   display: block;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y; /* a vertical swipe scrolls the page instead of getting stuck on the canvas */
 }
 
 .kb3d-canvas:focus-visible {
@@ -875,6 +875,21 @@ textarea {
   background: var(--bg);
 }
 
+/* Comes in the box with the board: nothing to buy */
+.build-pick-row.is-included,
+.summary-row.is-included {
+  background: var(--pine-soft);
+  border: 1px dashed rgba(43, 104, 82, 0.45);
+}
+
+.build-pick-row.is-included {
+  padding: 4px 6px; /* the border takes the other pixel */
+}
+
+.is-included .build-pick-check {
+  background: var(--surface);
+}
+
 .build-pick-main {
   appearance: none;
   border: none;
@@ -921,6 +936,19 @@ textarea {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.build-pick-check {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--pine-soft);
+  color: var(--pine);
+  font-weight: 800;
 }
 
 .build-pick-remove {
@@ -1047,6 +1075,12 @@ textarea {
   border-radius: 50%;
   background: var(--pine);
   display: inline-block;
+}
+
+.step-included {
+  font-size: 0.66rem;
+  font-weight: 700;
+  opacity: 0.8;
 }
 
 .layout-bar {
@@ -1210,6 +1244,12 @@ textarea {
   color: var(--ink-soft);
 }
 
+.filter-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+
 .filter-group {
   display: flex;
   align-items: center;
@@ -1254,7 +1294,7 @@ textarea {
 }
 
 .results-count {
-  margin-left: auto;
+  margin: 0;
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--ink-soft);
@@ -1270,7 +1310,58 @@ textarea {
   gap: 14px;
 }
 
+/* Context above the list: is this part needed, and what do the words mean */
+.picker-note {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--pine-soft);
+  color: var(--pine);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.glossary {
+  margin: 0 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 0.82rem;
+}
+
+.glossary summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 11px 14px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.glossary dl {
+  margin: 0;
+  padding: 0 14px 12px;
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr;
+  gap: 6px 14px;
+}
+
+.glossary dt {
+  font-weight: 800;
+}
+
+.glossary dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.glossary p {
+  margin: 0;
+  padding: 0 14px 12px;
+  color: var(--ink-soft);
+}
+
 .catalog-grid.is-switch-list {
+  container: switch-list / inline-size;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
@@ -1526,12 +1617,14 @@ textarea {
   cursor: pointer;
   font-size: 0.9rem;
   font-weight: 700;
+  line-height: 1.28;
   color: var(--ink);
-  display: block;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   width: 100%;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .switch-title-btn:hover {
@@ -1593,6 +1686,44 @@ textarea {
   padding: 7px 14px;
 }
 
+/* The row reacts to the width of its own column, so a phone and the narrow desktop column (1024px) behave alike:
+   photo and name on top, full-size buttons on their own line below. */
+@container switch-list (max-width: 620px) {
+  .switch-row {
+    flex-wrap: wrap;
+  }
+
+  .switch-info {
+    flex: 1 1 0;
+  }
+
+  .switch-title-btn {
+    -webkit-line-clamp: 3;
+  }
+
+  .switch-sub {
+    white-space: normal;
+  }
+
+  .switch-actions {
+    flex: 1 0 100%;
+  }
+
+  .switch-row .switch-actions > * {
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .switch-actions .btn-yt {
+    flex: 1 1 auto;
+  }
+
+  .switch-actions .btn-pick,
+  .switch-actions .btn-picked {
+    flex: 1 1 34%;
+  }
+}
+
 .btn-secondary {
   appearance: none;
   border: 1px solid var(--border);
@@ -1620,6 +1751,17 @@ textarea {
 .load-more-wrap {
   text-align: center;
   margin-top: 18px;
+}
+
+.empty-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.empty-actions button {
+  min-height: 44px;
 }
 
 .empty-state {
@@ -2389,7 +2531,7 @@ img.build-pick-thumb.is-broken {
   .btn-ghost-light {
     font-size: 0.76rem;
     padding: 5px 10px;
-    min-height: 34px;
+    min-height: 42px;
   }
 
   .btn-icon-only {
@@ -2419,12 +2561,12 @@ img.build-pick-thumb.is-broken {
 
   .segmented button {
     font-size: 0.74rem;
-    min-height: 30px;
+    min-height: 38px;
     padding: 4px 9px;
   }
 
   .btn-soft-icon {
-    min-height: 30px;
+    min-height: 38px;
     padding: 4px 9px;
     font-size: 0.74rem;
   }
@@ -2476,7 +2618,7 @@ img.build-pick-thumb.is-broken {
   .step-tab {
     font-size: 0.84rem;
     padding: 5px 10px 7px;
-    min-height: 36px;
+    min-height: 42px;
   }
 
   .layout-bar {
@@ -2511,6 +2653,43 @@ img.build-pick-thumb.is-broken {
     font-size: 0.8rem;
   }
 
+  /* Each filter group is one swipeable line, so the drawer no longer pushes the parts off the screen */
+  .filters-drawer {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .context-filters {
+    gap: 7px;
+  }
+
+  .filter-section {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .filter-section-label {
+    flex: 0 0 46px;
+    font-size: 0.64rem;
+    letter-spacing: 0;
+  }
+
+  .filter-group {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-right: -12px;
+    padding-right: 12px;
+    scrollbar-width: none;
+  }
+
+  .chip-btn,
+  .btn-filters {
+    min-height: 40px;
+  }
+
   .part-meta-line {
     font-size: 0.69rem;
   }
@@ -2518,13 +2697,13 @@ img.build-pick-thumb.is-broken {
   .btn-pick,
   .btn-picked {
     font-size: 0.76rem;
-    min-height: 34px;
+    min-height: 42px;
     padding: 6px 8px;
   }
 
   .btn-options-pill {
     font-size: 0.69rem;
-    min-height: 34px;
+    min-height: 42px;
     padding: 5px 7px;
   }
 
@@ -2546,21 +2725,10 @@ img.build-pick-thumb.is-broken {
     font-size: 0.72rem;
   }
 
-  .switch-actions {
-    gap: 5px;
-  }
-
-  .btn-hear,
-  .switch-actions .btn-yt {
-    padding: 5px 9px;
-    font-size: 0.74rem;
-    min-height: 34px;
-  }
-
-  .switch-actions .btn-pick,
-  .switch-actions .btn-picked {
-    padding: 6px 10px;
+  .btn-hear {
+    padding: 5px 11px;
     font-size: 0.76rem;
+    min-height: 44px;
   }
 
   /* Prevent iOS Safari auto-zoom on focus */
@@ -2600,12 +2768,5 @@ img.build-pick-thumb.is-broken {
   }
   .btn-ghost-light span {
     font-size: 0.73rem;
-  }
-  .switch-row {
-    flex-wrap: wrap;
-  }
-  .switch-actions {
-    width: 100%;
-    justify-content: flex-end;
   }
 }

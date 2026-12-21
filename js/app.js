@@ -2,6 +2,7 @@ import { KeyboardPreview } from "./keyboard-preview.js";
 import { SOUND_PACK_META, SwitchSoundEngine, resolvePackId } from "./sound-engine.js";
 
 const STORAGE_KEY = "dream_keeb_christmas_v2";
+const PREVIOUS_BUILD_KEY = "dream_keeb_christmas_previous_v2"; // own build replaced by editing a shared one
 const WELCOME_SEEN_KEY = "keeb_welcome_seen_v2";
 const LAYOUTS = ["ANSI", "ISO-IT"];
 const CORE_SLOTS = ["board", "switch", "keycap"];
@@ -31,6 +32,10 @@ const WHATSAPP_SLOT_LABELS = {
   stabilizer: "Stabilizzatori",
 };
 
+// Web audio follows the ring/silent switch on iPhones, which otherwise looks like broken sound
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const IOS_SOUND_HINT = "No sound on iPhone? Turn off silent mode (the switch or Action button on the side).";
+
 const PAGE_SIZE = 36;
 const WHATSAPP_MAX_ENCODED = 3000;
 const NOTE_MAX_CHARS = 300;
@@ -56,6 +61,19 @@ const SOUND_DESCRIPTIONS = {
   silent: "Whisper quiet",
   clicky: "Classic clicky",
 };
+
+// Plain-language help for the words the switch step cannot avoid
+const SWITCH_GLOSSARY = [
+  ["Linear", "Smooth all the way down, no bump."],
+  ["Tactile", "A small bump you can feel when the key registers."],
+  ["Clicky", "A bump plus an audible click. The loudest kind."],
+  ["Silent", "Dampened, for quiet rooms."],
+  ["Creamy / Thocky / Clacky", "The sound: soft and smooth / low and deep / bright and sharp."],
+  ["Force (g)", "How hard you press: under 42g is light, over 53g is heavy."],
+  ["Factory lubed", "Already oiled by the maker, so smoother out of the box."],
+  ["Long-pole", "Shorter press with a firmer, crisper landing."],
+  ["3-pin / 5-pin", "Extra plastic legs for stability. Both fit most hot-swap boards; check the shop page if unsure."],
+];
 
 const STEPS = [
   { id: "board", label: "Board", required: true },
@@ -120,14 +138,17 @@ const appState = {
   customNote: "",
   cardVariant: new Map(),
   stockDateText: "",
-  importedBuildBackup: null,
-  unavailableNotices: [],
+  importedBuildBackup: null, // her own build while a shared one is on screen
+  importedSnapshot: "", // the shared build exactly as opened: any difference is an edit
+  importedAdopted: false, // she edited the shared build, so it is now the saved one
+  unavailableNotices: [], // [{ slot, text }], dropped once that slot is changed
 };
 
 const sound = new SwitchSoundEngine();
 let preview = null;
 let preview3d = null;
 let loading3d = false;
+let failed3d = false; // stays set until "Retry 3D", so a device without WebGL is not asked again on every pick
 let latest3dBuild = null;
 let moduleAttempt = 0;
 let detailState = null; // { item, options, variantLabel }
@@ -142,6 +163,7 @@ function fail3D(error) {
   console.error("3D preview unavailable:", error);
   preview3d?.dispose();
   preview3d = null;
+  failed3d = true;
   show3DPanel("fallback");
 }
 
@@ -151,7 +173,7 @@ async function update3D(build) {
     preview3d?.setActive(false);
     return;
   }
-  if (loading3d) return;
+  if (loading3d || failed3d) return;
   try {
     if (!preview3d) {
       loading3d = true;
@@ -270,10 +292,64 @@ const BOARD_KEY_COUNTS = {
   "Alice / Split": 70,
 };
 
+const DEFAULT_KEY_COUNT = 70; // smallest useful pack while no board is chosen
+
+function neededSwitchCount(board) {
+  return board?.form_factor ? BOARD_KEY_COUNTS[board.form_factor] || 84 : null;
+}
+
+/** One pack does the whole board without a pile of leftovers (a 450-piece bag "covers" any board too). */
+function isOnePackFit(qty, needed) {
+  return qty >= needed && qty <= needed * 2.5;
+}
+
+/** Core slots that already come in the box with the chosen board. */
+function includedSlots(board = getSelectedItem("board")?.item) {
+  return board?.included_parts || [];
+}
+
+function stockChecked() {
+  return appState.stockDateText ? `stock checked ${appState.stockDateText}` : "";
+}
+
+/** Option name without its pack size: "Red / 35 Switches" and "Red / 110 Switches" are the same switch. */
+function switchModelKey(label) {
+  return label
+    .toLowerCase()
+    .replace(/\b\d{1,3}\s*-?\s*(?:(?:pcs?|pieces?|st(?:ü|ue?)ck|stk|pz|pezzi|switch(?:es)?|schaltern?|interruttor[ei]|packs?|x)(?![a-z])|(?=\s*(?:\/|$)))/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Of the same switch in several pack sizes, the one to suggest: one pack that covers the board, else the least waste. */
+function bestPackLabel(item, options, board) {
+  const model = switchModelKey(options[0].label);
+  const needed = neededSwitchCount(board) || DEFAULT_KEY_COUNT;
+  const ranked = options
+    .filter((v) => switchModelKey(v.label) === model)
+    .map((v) => ({ label: v.label, warehouse: v.warehouse, qty: resolveOption(item, v.label).pack_qty }))
+    .filter((o) => o.qty > 0)
+    .map((o) => {
+      const packs = Math.ceil(needed / o.qty);
+      return { ...o, packs, total: packs * o.qty, single: isOnePackFit(o.qty, needed) };
+    })
+    .sort((a, b) => Number(Boolean(a.warehouse)) - Number(Boolean(b.warehouse)) || b.single - a.single || a.total - b.total || a.packs - b.packs);
+  return ranked[0]?.label || options[0].label;
+}
+
+/** Option shown first for an item: her earlier choice, then the best pack (switches) or the current layout (rest). */
+function defaultOptionLabel(item, options, board) {
+  const current = appState.selection[item.category];
+  const remembered = current?.id === item.id ? current.variantLabel : appState.cardVariant.get(item.id);
+  if (options.some((v) => v.label === remembered)) return remembered;
+  if (item.category === "switch") return bestPackLabel(item, options, board);
+  return options.find((v) => variantLayouts(item, v).includes(appState.layoutMode))?.label || options[0].label;
+}
+
 function computeSwitchPacks(board, sw) {
   if (!sw) return null;
   const packQty = Number.isInteger(sw.pack_qty) && sw.pack_qty > 0 ? sw.pack_qty : null;
-  const neededKeys = board?.form_factor ? (BOARD_KEY_COUNTS[board.form_factor] || 84) : null;
+  const neededKeys = neededSwitchCount(board);
   const packsNeeded = packQty && neededKeys ? Math.max(1, Math.ceil(neededKeys / packQty)) : null;
   return {
     packQty,
@@ -306,14 +382,8 @@ function keycapCoverageLabel(kc) {
 
 function hasMaterialSwitchVariants(item, options) {
   if (item.category !== "switch" || options.length <= 1) return false;
-  const resolved = options.map((v) => resolveOption(item, v.label));
-  const distinct = (fn) => new Set(resolved.map(fn)).size > 1;
-  return (
-    distinct((r) => r.switch_type) ||
-    distinct((r) => r.sound_pack) ||
-    distinct((r) => r.actuation_g) ||
-    distinct((r) => r.pack_qty)
-  );
+  // Pack sizes are not a taste question: the best one is preselected. A different switch is.
+  return new Set(options.map((v) => switchModelKey(v.label))).size > 1;
 }
 
 function resolveOption(item, variantLabel) {
@@ -394,15 +464,16 @@ function isCompatible(item, board) {
 function evaluateBuild() {
   const layout = appState.layoutMode;
   const pickedSlots = SLOT_IDS.filter((s) => appState.selection[s]);
-  const missingCore = CORE_SLOTS.filter((s) => !appState.selection[s]);
   const board = getSelectedItem("board")?.item || null;
+  const included = includedSlots(board);
+  const missingCore = CORE_SLOTS.filter((s) => !appState.selection[s] && !included.includes(s));
   const sw = getSelectedItem("switch")?.item || null;
   const kc = getSelectedItem("keycap")?.item || null;
   const artisan = getSelectedItem("artisan")?.item || null;
   const socket = (t) => SOCKET_NAMES[t] || t || "unknown";
 
   const hardIssues = [];
-  const advisories = [...appState.unavailableNotices];
+  const advisories = appState.unavailableNotices.map((n) => n.text);
 
   if (board && !board.layouts.includes(layout)) {
     hardIssues.push(`Your board option supports ${board.layouts.join("/")} only — pick a ${layout} board or switch layout.`);
@@ -439,11 +510,19 @@ function evaluateBuild() {
   }
 
   // Non-blocking advisory tips
-  if (board?.led_orientation === "north" && board.socket_type === "mx" && kc?.profile === "Cherry") {
+  if (board?.led_orientation === "north" && board.socket_type === "mx" && kc?.profile === "Cherry" && !sw?.long_pole) {
     advisories.push("North-facing switch orientation with Cherry-profile keycaps: middle-row keys can occasionally rub unless paired with long-pole switches (MOA, OEM, XDA or SA avoid this).");
   }
   if (board?.led_orientation === "south" && board.has_backlight === true && kc?.shine_through) {
     advisories.push("South-facing LEDs make top-legend shine-through keycaps dimmer than on a north-facing board (they still fit fine).");
+  }
+  const swaps = included.filter((s) => appState.selection[s]).map((s) => SLOT_LABELS[s].toLowerCase());
+  if (swaps.length) {
+    advisories.push(`Your board already comes with ${swaps.join(" and ")}. The ${swaps.join(" and ")} you picked are an optional swap, not something you need.`);
+  }
+  const fromChina = pickedSlots.filter((s) => getSelectedItem(s).item.warehouse === "CN").map((s) => SLOT_LABELS[s].toLowerCase());
+  if (fromChina.length) {
+    advisories.push(`Ships from a warehouse in China (${fromChina.join(", ")}): delivery takes longer and customs may apply.`);
   }
   if (board && sw) {
     const pack = computeSwitchPacks(board, sw);
@@ -461,17 +540,13 @@ function evaluateBuild() {
 
   return {
     pickedSlots,
+    included: included.filter((s) => !appState.selection[s]),
     corePicked: CORE_SLOTS.length - missingCore.length,
     missingCore,
     hardIssues,
     advisories,
     status,
   };
-}
-
-function getCompatWarnings() {
-  const ev = evaluateBuild();
-  return [...ev.hardIssues, ...ev.advisories];
 }
 
 function inferVariantTint(variantLabel) {
@@ -504,11 +579,12 @@ function sanitizeSelection(raw, layout, trackUnavailable = false) {
   const unavailable = [];
   if (!raw || typeof raw !== "object") return { clean, unavailable };
   for (const slot of SLOT_IDS) {
-    const val = raw[slot];
+    // Share links store a pick as [id, option]; older links and local saves as { id, variantLabel }
+    const val = Array.isArray(raw[slot]) ? { id: raw[slot][0], variantLabel: raw[slot][1] } : raw[slot];
     if (!val || typeof val.id !== "string") continue;
     const item = appState.itemsById.get(val.id);
     if (!item || item.category !== slot) {
-      if (trackUnavailable) unavailable.push(`A previously saved ${SLOT_LABELS[slot].toLowerCase()} option is no longer available — please choose another.`);
+      if (trackUnavailable) unavailable.push({ slot, text: `A previously saved ${SLOT_LABELS[slot].toLowerCase()} option is no longer available — please choose another.` });
       continue;
     }
     const label = typeof val.variantLabel === "string" ? val.variantLabel : "";
@@ -516,7 +592,7 @@ function sanitizeSelection(raw, layout, trackUnavailable = false) {
     if (!exists && label) {
       // Do not silently substitute a different variant if the saved one sold out / disappeared.
       if (trackUnavailable) {
-        unavailable.push(`Your saved option “${label}” for ${item.title} is no longer available — please pick another option.`);
+        unavailable.push({ slot, text: `Your saved option “${label}” for ${item.title} is no longer available — please pick another option.` });
       }
       continue;
     }
@@ -533,9 +609,9 @@ function applyRestoredState(parsed, trackUnavailable = true) {
   appState.unavailableNotices = unavailable;
 }
 
-function readLocalState() {
+function readStoredBuild(key) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? parsed : null;
@@ -544,16 +620,38 @@ function readLocalState() {
   }
 }
 
+function currentBuildJson() {
+  return JSON.stringify({
+    layoutMode: appState.layoutMode,
+    selection: appState.selection,
+    customNote: appState.customNote,
+  });
+}
+
 function saveStateLocal() {
-  // Never overwrite the user's saved build automatically while merely previewing a shared link.
-  if (appState.importedBuildBackup) return;
+  const payload = currentBuildJson();
   try {
-    const payload = {
-      layoutMode: appState.layoutMode,
-      selection: appState.selection,
-      customNote: appState.customNote,
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    if (appState.importedBuildBackup && !appState.importedAdopted) {
+      // Just looking at a shared link never touches her own build. The first real edit adopts the shared
+      // build (so no edit is ever lost on reload) and keeps her own one aside for "Restore my build".
+      if (payload === appState.importedSnapshot) return;
+      localStorage.setItem(PREVIOUS_BUILD_KEY, JSON.stringify(appState.importedBuildBackup));
+      appState.importedAdopted = true;
+      renderImportedBanner();
+    }
+    localStorage.setItem(STORAGE_KEY, payload);
+  } catch {
+    // ignore private-mode errors
+  }
+}
+
+/** Forget the set-aside build: either restored or no longer wanted. */
+function endImport() {
+  appState.importedBuildBackup = null;
+  appState.importedAdopted = false;
+  appState.importedSnapshot = "";
+  try {
+    localStorage.removeItem(PREVIOUS_BUILD_KEY);
   } catch {
     // ignore private-mode errors
   }
@@ -563,10 +661,14 @@ function renderImportedBanner() {
   const banner = document.getElementById("importedBuildBanner");
   if (!banner) return;
   banner.hidden = !appState.importedBuildBackup;
+  document.getElementById("importedBannerText").textContent = appState.importedAdopted
+    ? "You changed the shared build, so it is now saved as yours. Your earlier build is still kept."
+    : "Viewing a shared build — your own saved build is still safe.";
+  document.getElementById("adoptSharedBuildBtn").textContent = appState.importedAdopted ? "Keep this one" : "Use this build";
 }
 
 function loadStateFromHashOrLocal() {
-  const existingLocal = readLocalState();
+  const existingLocal = readStoredBuild(STORAGE_KEY);
   const hasExistingLocal = Boolean(
     existingLocal &&
     (SLOT_IDS.some((slot) => existingLocal.selection?.[slot]) || cleanNote(existingLocal.customNote).trim())
@@ -581,12 +683,15 @@ function loadStateFromHashOrLocal() {
         if (hasExistingLocal) {
           // Protect existing saved build & personal note until the user explicitly adopts or restores!
           appState.importedBuildBackup = existingLocal;
+          appState.importedAdopted = false;
         }
         applyRestoredState({
           layoutMode: parsed.l,
           selection: parsed.s,
           customNote: typeof parsed.n === "string" ? parsed.n : "",
         });
+        reconcileVariantsForLayout();
+        appState.importedSnapshot = currentBuildJson();
         if (!hasExistingLocal) saveStateLocal();
         history.replaceState(null, "", window.location.pathname + window.location.search);
         return true;
@@ -597,13 +702,20 @@ function loadStateFromHashOrLocal() {
   }
   if (!existingLocal) return false;
   applyRestoredState(existingLocal);
+  const previous = readStoredBuild(PREVIOUS_BUILD_KEY);
+  if (previous) {
+    appState.importedBuildBackup = previous;
+    appState.importedAdopted = true;
+  }
   return SLOT_IDS.some((slot) => appState.selection[slot]);
 }
 
 function encodeShareUrl() {
   const compact = { l: appState.layoutMode, s: {} };
   for (const [slot, val] of Object.entries(appState.selection)) {
-    if (val) compact.s[slot] = val;
+    if (!val) continue;
+    const onlyOption = appState.itemsById.get(val.id)?.variants.length === 1;
+    compact.s[slot] = onlyOption ? [val.id] : [val.id, val.variantLabel];
   }
   const encoded = toBase64Url(JSON.stringify(compact));
   const base = `${window.location.origin}${window.location.pathname}`;
@@ -614,12 +726,13 @@ function encodeShareUrl() {
 // WhatsApp message builder (Italian personal export)
 // ---------------------------------------------------------------------------
 
-function buildWhatsAppMessage(mode = "full") {
+function buildWhatsAppMessage(mode = "full", withLink = true) {
   const lines = [];
   lines.push(appState.config.whatsappHeader || DEFAULT_CONFIG.whatsappHeader);
   lines.push("");
 
   const board = getSelectedItem("board");
+  const included = includedSlots(board?.item);
   lines.push(`Layout: ${appState.layoutMode === "ISO-IT" ? "ISO-IT (Italiano)" : "ANSI (US QWERTY)"}`);
   if (board?.item?.form_factor) lines.push(`Formato: ${board.item.form_factor}`);
   lines.push("");
@@ -632,21 +745,27 @@ function buildWhatsAppMessage(mode = "full") {
 
   for (const slot of SLOT_IDS) {
     const sel = getSelectedItem(slot);
-    if (!sel) continue;
+    if (!sel) {
+      if (included.includes(slot)) {
+        lines.push(`${slotEmoji[slot]} ${WHATSAPP_SLOT_LABELS[slot]}: già inclusi con la tastiera`);
+        if (mode === "full") lines.push("");
+      }
+      continue;
+    }
     const { item, variantLabel } = sel;
     const title = mode === "minimal" ? shorten(item.title) : item.title;
     const option = optionText(variantLabel);
-    let qtyNote = "";
+    let qtyNote = included.includes(slot) ? " — opzionale, la tastiera li ha già inclusi" : "";
     if (slot === "switch") {
       const pack = computeSwitchPacks(board?.item, item);
       if (pack?.packsNeeded && pack.packQty) {
-        qtyNote = pack.packsNeeded > 1
+        qtyNote += pack.packsNeeded > 1
           ? ` — ${pack.packsNeeded}× conf. da ${pack.packQty} pz (${pack.totalSwitches} switch per ${board.item.form_factor})`
           : ` — 1 conf. da ${pack.packQty} pz`;
       } else if (pack?.packQty) {
-        qtyNote = ` — conf. da ${pack.packQty} pz (verifica quanti ne servono)`;
+        qtyNote += ` — conf. da ${pack.packQty} pz (verifica quanti ne servono)`;
       } else {
-        qtyNote = ` — verifica quantità switch`;
+        qtyNote += ` — verifica quantità switch`;
       }
     }
     if (mode === "full") {
@@ -666,16 +785,22 @@ function buildWhatsAppMessage(mode = "full") {
     lines.push(`Nota: ${note}`);
     lines.push("");
   }
+  if (withLink) {
+    lines.push(`Apri la configurazione: ${encodeShareUrl()}`);
+    lines.push("");
+  }
 
   lines.push(appState.config.whatsappFooter || DEFAULT_CONFIG.whatsappFooter);
   return lines.join("\n");
 }
 
 function buildWhatsAppPayload() {
-  for (const mode of ["full", "compact", "minimal"]) {
-    const text = buildWhatsAppMessage(mode);
+  // Shorten part details first: the build link brings all of them back. Drop the link only as a last resort.
+  const attempts = [["full", true], ["compact", true], ["minimal", true], ["minimal", false]];
+  for (const [mode, withLink] of attempts) {
+    const text = buildWhatsAppMessage(mode, withLink);
     const tooLong = buildWhatsAppUrl(text).length > WHATSAPP_MAX_ENCODED;
-    if (!tooLong || mode === "minimal") return { text, mode, tooLong };
+    if (!tooLong || !withLink) return { text, mode, tooLong };
   }
 }
 
@@ -693,7 +818,7 @@ function activeCategory() {
   return appState.activeStep === "extras" ? appState.activeExtraTab : appState.activeStep;
 }
 
-function getFilteredItems() {
+function getFilteredItems(strictCompat = appState.strictCompat) {
   if (!appState.catalog) return [];
   const cat = activeCategory();
   const q = appState.searchQuery.trim().toLowerCase();
@@ -703,7 +828,7 @@ function getFilteredItems() {
   const words = q.split(/\s+/);
 
   const matches = (item) => {
-    if (appState.strictCompat && !isCompatible(item, board)) return false;
+    if (strictCompat && !isCompatible(item, board)) return false;
 
     if (q) {
       const hay = [
@@ -728,6 +853,7 @@ function getFilteredItems() {
         return false;
       }
       if (f.boardStyle === "barebone" && item.build_type !== "barebone") return false;
+      if (f.boardStyle === "assembled" && item.included_parts.length < 2) return false;
       if (f.boardStyle === "yunzii" && item.vendor_id !== "yunzii") return false;
       if (f.boardStyle === "sandwich_acrylic" && item.mount_style !== "sandwich" && !item.translucent && !item.sandwich_foam) return false;
       if (f.boardStyle === "high" && item.profile_height !== "high") return false;
@@ -752,10 +878,7 @@ function getFilteredItems() {
         if (f.switchFeature === "long_pole" && !item.long_pole) return false;
         if (f.switchFeature === "5-pin" && item.pin_count !== 5) return false;
         if (f.switchFeature === "3-pin" && item.pin_count !== 3) return false;
-        if (f.switchFeature === "full_pack") {
-          const minNeeded = board?.form_factor ? (BOARD_KEY_COUNTS[board.form_factor] || 70) : 70;
-          if (!item.pack_qty || item.pack_qty < minNeeded) return false;
-        }
+        if (f.switchFeature === "full_pack" && !isOnePackFit(item.pack_qty, neededSwitchCount(board) || DEFAULT_KEY_COUNT)) return false;
       }
     }
 
@@ -911,6 +1034,7 @@ function renderStage() {
 
 function renderMoodboard(container) {
   const slots = Object.entries(SLOT_LABELS);
+  const included = includedSlots();
   const cards = slots
     .map(([slot, label]) => {
       const sel = getSelectedItem(slot);
@@ -918,7 +1042,7 @@ function renderMoodboard(container) {
         return `
           <button type="button" class="mood-card is-empty" data-jump-slot="${slot}">
             <span class="mood-slot">${label}</span>
-            <small>+ Choose</small>
+            <small>${included.includes(slot) ? "Included with your board" : "+ Choose"}</small>
           </button>`;
       }
       return `
@@ -941,13 +1065,14 @@ function renderMoodboard(container) {
 
 function getNextStepGuidance() {
   const ev = evaluateBuild();
-  const { pickedSlots, corePicked, missingCore, hardIssues, status } = ev;
+  const { missingCore, hardIssues, status } = ev;
 
   if (status === "empty") {
     return { ...ev, action: "none", label: "Choose a board to start", isFinish: false };
   }
-  if (missingCore.length > 0) {
-    const nextSlot = missingCore[0];
+  // Never point at the step she is already on: offer the other missing part, or the review when this is the last one.
+  const nextSlot = missingCore.find((slot) => slot !== activeCategory());
+  if (nextSlot) {
     return {
       ...ev,
       action: nextSlot,
@@ -963,6 +1088,9 @@ function getNextStepGuidance() {
       isFinish: true,
     };
   }
+  if (missingCore.length > 0) {
+    return { ...ev, action: "finish", label: "Review partial build", isFinish: false };
+  }
   return {
     ...ev,
     action: "finish",
@@ -972,7 +1100,7 @@ function getNextStepGuidance() {
 }
 
 function renderBuildSummary() {
-  const { pickedSlots, corePicked, hardIssues, status, action, label, isFinish } = getNextStepGuidance();
+  const { pickedSlots, included, corePicked, hardIssues, status, action, label, isFinish } = getNextStepGuidance();
   const totalPicked = pickedSlots.length;
 
   // Desktop inline summary card
@@ -997,6 +1125,20 @@ function renderBuildSummary() {
   picksEl.hidden = totalPicked === 0;
 
   if (totalPicked > 0) {
+    const includedRows = included
+      .map(
+        (slot) => `
+          <div class="build-pick-row is-included">
+            <button type="button" class="build-pick-main" data-jump-slot="${slot}" title="Swap the included ${SLOT_LABELS[slot].toLowerCase()} (optional)">
+              <span class="build-pick-check" aria-hidden="true">✓</span>
+              <span class="build-pick-text">
+                <span class="build-pick-slot">${SLOT_LABELS[slot]}</span>
+                <span class="build-pick-title">Included with your board · swap is optional</span>
+              </span>
+            </button>
+          </div>`
+      )
+      .join("");
     picksEl.innerHTML = pickedSlots
       .map((slot) => {
         const sel = getSelectedItem(slot);
@@ -1012,10 +1154,14 @@ function renderBuildSummary() {
             <button type="button" class="build-pick-remove" data-clear-slot="${slot}" aria-label="Remove ${SLOT_LABELS[slot]}" title="Remove ${SLOT_LABELS[slot]}">×</button>
           </div>`;
       })
-      .join("");
+      .join("") + includedRows;
 
     picksEl.querySelectorAll("[data-jump-slot]").forEach((btn) => {
-      btn.addEventListener("click", () => jumpToSlot(btn.dataset.jumpSlot));
+      btn.addEventListener("click", () => {
+        const slot = btn.dataset.jumpSlot;
+        jumpToSlot(slot); // redraws these rows, so hand the focus to the new button
+        picksEl.querySelector(`[data-jump-slot="${CSS.escape(slot)}"]`)?.focus({ preventScroll: true });
+      });
     });
     picksEl.querySelectorAll("[data-clear-slot]").forEach((btn) => {
       btn.addEventListener("click", () => clearSlot(btn.dataset.clearSlot));
@@ -1045,7 +1191,7 @@ function renderBuildSummary() {
       hardIssues.length > 0
         ? `Check fit (${hardIssues.length}) · Tap to fix`
         : status === "ready"
-          ? `${totalPicked} parts · Ready to send`
+          ? `${totalPicked} ${totalPicked === 1 ? "part" : "parts"} · Ready to send`
           : `${corePicked}/3 core · Tap to review`;
     const mobActionBtn = document.getElementById("mobilePrimaryActionBtn");
     mobActionBtn.textContent = label;
@@ -1086,10 +1232,15 @@ function changeCategory(slot, jump = false) {
   renderAdvancedFilters();
   updateFilterButtonBadge();
   renderCatalog();
+  renderBuildSummary(); // the next-step button depends on the open step
 
   if (jump) {
     document.getElementById("catalogSection").scrollIntoView({ block: "start", behavior: "smooth" });
   }
+}
+
+function dropNotice(slot) {
+  appState.unavailableNotices = appState.unavailableNotices.filter((n) => n.slot !== slot);
 }
 
 function jumpToSlot(slot) {
@@ -1098,6 +1249,7 @@ function jumpToSlot(slot) {
 
 function clearSlot(slot) {
   appState.selection[slot] = null;
+  dropNotice(slot);
   if (slot === "switch") sound.stopDemo();
   saveStateLocal();
   renderAll();
@@ -1105,15 +1257,18 @@ function clearSlot(slot) {
 
 function renderStepTabs() {
   const nav = document.getElementById("stepTabs");
+  const included = includedSlots();
   nav.innerHTML = STEPS.map((s) => {
     const isActive = appState.activeStep === s.id;
+    const isIncluded = included.includes(s.id) && !appState.selection[s.id];
     const isDone = s.id === "extras"
       ? EXTRA_SLOTS.some((slot) => Boolean(appState.selection[slot]))
-      : Boolean(appState.selection[s.id]);
+      : Boolean(appState.selection[s.id]) || isIncluded;
     return `
       <button type="button" class="step-tab ${isActive ? "is-active" : ""} ${s.isExtras ? "is-extras" : ""}" data-step="${s.id}" ${isActive ? 'aria-current="step"' : ""}>
         ${isDone ? `<span class="step-dot" aria-hidden="true"></span>` : ""}
         <span>${s.label}</span>
+        ${isIncluded ? `<span class="step-included">included</span>` : ""}
       </button>`;
   }).join("");
 
@@ -1159,6 +1314,7 @@ function renderQuickChips() {
       { label: "All", active: f.boardStyle === "all" && f.formFactor === "all" && f.ledOrientation === "all", apply: () => { f.boardStyle = "all"; f.formFactor = "all"; f.ledOrientation = "all"; } },
       { label: "YUNZII", active: f.boardStyle === "yunzii", apply: () => { f.boardStyle = f.boardStyle === "yunzii" ? "all" : "yunzii"; } },
       { label: "Cute & pastel", active: f.boardStyle === "cute", apply: () => { f.boardStyle = f.boardStyle === "cute" ? "all" : "cute"; } },
+      { label: "DIY kits", active: f.boardStyle === "barebone", apply: () => { f.boardStyle = f.boardStyle === "barebone" ? "all" : "barebone"; } },
       { label: "Wireless", active: f.boardStyle === "wireless", apply: () => { f.boardStyle = f.boardStyle === "wireless" ? "all" : "wireless"; } },
       { label: "Compact", active: f.formFactor === "compact", apply: () => { f.formFactor = f.formFactor === "compact" ? "all" : "compact"; } },
     ];
@@ -1210,6 +1366,7 @@ function renderAdvancedFilters() {
   const bar = document.getElementById("contextFilters");
   const cat = activeCategory();
   const f = appState.filters;
+  const needed = neededSwitchCount(getSelectedItem("board")?.item);
 
   const section = (title, groupKey, options) => `
     <div class="filter-section">
@@ -1239,6 +1396,7 @@ function renderAdvancedFilters() {
       section("Style", "boardStyle", [
         ["all", "All styles"],
         ["yunzii", "YUNZII"],
+        ["assembled", "Ready to type (switches + keycaps included)"],
         ["barebone", "Barebone & DIY kits"],
         ["sandwich_acrylic", "Sandwich / Ice acrylic"],
         ["high", "High-profile"],
@@ -1246,7 +1404,7 @@ function renderAdvancedFilters() {
         ["wireless", "Wireless"],
         ["cute", "Cute & pastel"],
       ]) +
-      section("Switch / LED orientation", "ledOrientation", [
+      section("Lights", "ledOrientation", [
         ["all", "Any"],
         ["south", "South-facing (all keycaps)"],
         ["north", "North-facing"],
@@ -1269,19 +1427,20 @@ function renderAdvancedFilters() {
         ["tactile", "Tactile"],
         ["clicky", "Clicky"],
       ]) +
-      section("Actuation force", "actuationForce", [
+      section("Force", "actuationForce", [
         ["all", "Any weight"],
         ["light", "Light (≤42g)"],
         ["medium", "Medium (43–52g)"],
         ["heavy", "Heavy (53g+)"],
       ]) +
-      section("Specs & pack", "switchFeature", [
+      (f.actuationForce === "all" ? "" : `<p class="filter-hint">Switches whose shop lists no force are hidden.</p>`) +
+      section("Specs", "switchFeature", [
         ["all", "Any"],
         ["lubed", "Factory lubed"],
         ["long_pole", "Long-pole"],
         ["5-pin", "5-pin"],
         ["3-pin", "3-pin"],
-        ["full_pack", "Full-board pack (70+)"],
+        ["full_pack", needed ? `One pack fills my board (${needed}+)` : `Big packs (${DEFAULT_KEY_COUNT}+ switches)`],
       ]);
   } else if (cat === "keycap") {
     const profiles = Array.from(
@@ -1334,6 +1493,10 @@ function renderAdvancedFilters() {
 // Catalog Rendering (Photo-First Cards + Audio-First Switch Rows)
 // ---------------------------------------------------------------------------
 
+function capitalize(word) {
+  return word ? word[0].toUpperCase() + word.slice(1) : "";
+}
+
 function buildItemTags(item) {
   const tags = [];
   if (item.category === "board") {
@@ -1341,6 +1504,9 @@ function buildItemTags(item) {
     if ((item.layouts || []).includes("ISO-IT")) tags.push("ISO-IT");
     if (item.build_type === "barebone") tags.push("Barebone Kit");
     else if (item.barebone_option) tags.push("Barebone option");
+    if (item.included_parts.length === 2) tags.push("Switches + keycaps included");
+    else if (item.included_parts.length === 1) tags.push("Switches included, keycaps not");
+    else tags.push("Needs switches + keycaps");
     if (item.mount_style === "sandwich") tags.push("Sandwich Mount");
     else if (item.mount_style && item.mount_style !== "unspecified") tags.push(`${item.mount_style} mount`);
     if (item.sandwich_foam) tags.push("Sandwich foam");
@@ -1356,11 +1522,12 @@ function buildItemTags(item) {
       tags.push(item.has_backlight === true ? "North-facing LED" : item.has_backlight === false ? "North-facing PCB (no RGB)" : "North-facing PCB");
     }
   } else if (item.category === "switch") {
-    if (item.switch_type) tags.push(item.switch_type[0].toUpperCase() + item.switch_type.slice(1));
+    tags.push(`${capitalize(item.switch_type)}${item.type_inferred ? " (our guess: not stated by the shop)" : ""}`);
     tags.push(SOUND_DESCRIPTIONS[item.sound_profile] || item.sound_profile);
-    if (item.actuation_g) tags.push(`${item.actuation_g}g actuation`);
-    if (item.pack_qty) tags.push(`${item.pack_qty} pcs/pack`);
+    tags.push(item.actuation_g ? `${item.actuation_g}g actuation` : "Force not listed");
+    tags.push(item.pack_qty ? `${item.pack_qty} pcs/pack` : "Pack size: see shop");
     if (item.factory_lubed) tags.push("Factory lubed");
+    else if (item.factory_lubed === false) tags.push("Not lubed");
     if (item.long_pole) tags.push("Long-pole");
     if (item.pin_count) tags.push(`${item.pin_count}-pin`);
     if (item.socket_type) tags.unshift(SOCKET_NAMES[item.socket_type]);
@@ -1378,6 +1545,7 @@ function buildItemTags(item) {
     tags.push(item.keycap_stem === "choc" ? "Choc stem" : "MX stem");
     tags.push("1u Esc accent");
   }
+  if (item.warehouse === "CN") tags.push("Ships from China");
   return tags.filter(Boolean);
 }
 
@@ -1385,13 +1553,11 @@ function buildCompactMeta(item, board = null) {
   const bits = [];
   if (item.category === "board") {
     if (item.form_factor) bits.push(item.form_factor);
-    if (item.wireless) bits.push("Wireless");
-    else if (item.build_type === "barebone") bits.push("Barebone");
-    else if (item.translucent) bits.push("Ice acrylic");
+    bits.push(item.build_type === "barebone" ? "DIY kit" : "Ready to type");
     bits.push(item.vendor);
   } else if (item.category === "switch") {
     const opt = optionText(item.label);
-    if (item.switch_type) bits.push(item.switch_type[0].toUpperCase() + item.switch_type.slice(1));
+    bits.push(capitalize(item.switch_type));
     if (item.actuation_g) bits.push(`${item.actuation_g}g`);
     const pack = computeSwitchPacks(board, item);
     if (pack?.packQty) {
@@ -1451,6 +1617,7 @@ function toggleSelectPart(cat, itemId, variantLabel) {
     if (cat === "switch") sound.stopDemo();
   } else {
     appState.selection[cat] = { id: itemId, variantLabel };
+    dropNotice(cat);
     appState.cardVariant.set(itemId, variantLabel);
     if (cat === "switch") sound.playDemoSequence(activeSoundPack(), activeCaseMaterial());
     else sound.play(activeSoundPack(), "alpha", activeCaseMaterial());
@@ -1464,20 +1631,15 @@ function renderCatalog() {
   const countEl = document.getElementById("resultsCount");
   const loadMoreBtn = document.getElementById("loadMoreBtn");
   const cat = activeCategory();
-  const layout = appState.layoutMode;
 
   const items = getFilteredItems();
   const board = getSelectedItem("board")?.item;
-  countEl.textContent = `${items.length} option${items.length === 1 ? "" : "s"}`;
+  countEl.textContent = [`${items.length} option${items.length === 1 ? "" : "s"}`, stockChecked()].filter(Boolean).join(" · ");
+  renderPickerNote(cat, board);
   grid.classList.toggle("is-switch-list", cat === "switch");
 
   if (!items.length) {
-    grid.innerHTML = `
-      <div class="empty-state">
-        <p>No matching parts. Try clearing filters${appState.strictCompat ? " or turning off “Only compatible parts” inside Filters" : ""}.</p>
-        <button type="button" class="btn-secondary" id="resetFiltersBtn">Clear filters</button>
-      </div>`;
-    document.getElementById("resetFiltersBtn")?.addEventListener("click", clearCategoryFilters);
+    renderEmptyState(grid, cat, board);
     loadMoreBtn.hidden = true;
     return;
   }
@@ -1488,16 +1650,14 @@ function renderCatalog() {
   if (cat === "switch") {
     grid.innerHTML = visible
       .map(({ item, options }) => {
-        const picked = currentSel?.id === item.id;
-        const remembered = picked && options.some((v) => v.label === currentSel.variantLabel)
-          ? currentSel.variantLabel
-          : appState.cardVariant.get(item.id);
-        const selectedVar = options.find((v) => v.label === remembered)?.label || options[0].label;
+        const selectedVar = defaultOptionLabel(item, options, board);
         const resolved = resolveOption(item, selectedVar);
         const ytHref = youtubeSoundTestUrl(resolved, selectedVar);
         const isPickedExact = currentSel?.id === item.id && currentSel.variantLabel === selectedVar;
-        const needsOptionChoice = !isPickedExact && !remembered && hasMaterialSwitchVariants(item, options);
-        const optDisplay = optionText(selectedVar);
+        const needsOptionChoice = !isPickedExact && !appState.cardVariant.has(item.id) && hasMaterialSwitchVariants(item, options);
+        // The pack size is already in the line, so only name the option when it is a different switch
+        const model = switchModelKey(selectedVar);
+        const optDisplay = options.length > 1 && model && resolved.pack_qty && !switchModelKey(item.title).includes(model) ? selectedVar : "";
         return `
           <article class="switch-row ${isPickedExact ? "is-selected" : ""}" data-item-id="${escHtml(item.id)}" data-option="${escHtml(selectedVar)}">
             <button type="button" class="switch-thumb-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="thumb" aria-label="Details for ${escHtml(item.title)}">
@@ -1505,7 +1665,7 @@ function renderCatalog() {
             </button>
             <div class="switch-info">
               <button type="button" class="switch-title-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="title" title="${escHtml(item.title)}">${escHtml(item.title)}</button>
-              <div class="switch-sub">${escHtml(buildCompactMeta(resolved, board))}${optDisplay && !resolved.pack_qty ? "" : optDisplay && options.length > 1 ? ` · ${escHtml(optDisplay)}` : ""}</div>
+              <div class="switch-sub">${escHtml(buildCompactMeta(resolved, board))}${optDisplay ? ` · ${escHtml(optDisplay)}` : ""}${resolved.warehouse === "CN" ? ` · Ships from China` : ""}</div>
             </div>
             <div class="switch-actions">
               ${options.length > 1 ? `<button type="button" class="btn-options-pill" data-open-detail="${escHtml(item.id)}" data-ctrl="opts" title="Choose switch option or pack size">${options.length} opts</button>` : ""}
@@ -1523,13 +1683,7 @@ function renderCatalog() {
   } else {
     grid.innerHTML = visible
       .map(({ item, options }) => {
-        const picked = currentSel?.id === item.id;
-        const remembered = picked && options.some((v) => v.label === currentSel.variantLabel)
-          ? currentSel.variantLabel
-          : appState.cardVariant.get(item.id);
-        const selectedVar = options.find((v) => v.label === remembered)?.label
-          || options.find((v) => variantLayouts(item, v).includes(layout))?.label
-          || options[0].label;
+        const selectedVar = defaultOptionLabel(item, options, board);
         const resolved = resolveOption(item, selectedVar);
         const isPickedExact = currentSel?.id === item.id && currentSel.variantLabel === selectedVar;
         const compatOk = isCompatible(resolved, board);
@@ -1542,6 +1696,7 @@ function renderCatalog() {
               <img src="${escHtml(thumbUrl(resolved.image, 520))}" data-fallback-src="${escHtml(item.image)}" alt="" loading="lazy" decoding="async"/>
               ${showDots ? `<div class="palette-dots" aria-hidden="true"><span style="background:${escHtml(firstColor)}"></span><span style="background:${escHtml(resolved.palette.mod)}"></span><span style="background:${escHtml(resolved.palette.accent)}"></span></div>` : ""}
               ${compatOk ? "" : `<span class="compat-warn-badge">Check fit</span>`}
+              ${compatOk && resolved.warehouse === "CN" ? `<span class="compat-warn-badge">Ships from China</span>` : ""}
             </button>
             <div class="part-body">
               <button type="button" class="part-title-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="title" title="${escHtml(item.title)}">${escHtml(item.title)}</button>
@@ -1588,12 +1743,6 @@ function renderCatalog() {
     });
   });
 
-  grid.querySelectorAll("[data-hear-pack]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      playSwitchDemo(btn, btn.dataset.hearPack, "Listen");
-    });
-  });
-
   if (items.length > visible.length) {
     loadMoreBtn.hidden = false;
     loadMoreBtn.textContent = `Show more (${items.length - visible.length} more)`;
@@ -1602,15 +1751,68 @@ function renderCatalog() {
   }
 }
 
+/** One line of context above the list: is this part even needed, and what do the words mean. */
+function renderPickerNote(cat, board) {
+  const note = document.getElementById("pickerNote");
+  const isIncluded = includedSlots(board).includes(cat);
+  note.hidden = !isIncluded;
+  if (isIncluded) {
+    note.textContent = `Your board already comes with ${SLOT_LABELS[cat].toLowerCase()}, so you can skip this step. Pick here only if you want to swap them.`;
+  }
+  document.getElementById("switchGlossary").hidden = cat !== "switch";
+}
+
+function renderEmptyState(grid, cat, board) {
+  const name = SLOT_LABELS[cat].toLowerCase();
+  const included = includedSlots(board).includes(cat);
+  const fitting = (item) => item.category === cat && item.variants.some((v) => isCompatible({ ...item, ...v }, board));
+  const nothingFits = appState.strictCompat && board && !appState.catalog.items.some(fitting);
+  const hiddenByFit = appState.strictCompat ? getFilteredItems(false).length : 0;
+  const hasFilters = countActiveFilters() > (appState.strictCompat ? 0 : 1) || Boolean(appState.searchQuery.trim());
+
+  let message = "No matching parts for these filters.";
+  if (nothingFits) {
+    document.getElementById("pickerNote").hidden = true; // the message below says the same
+    message = cat === "switch"
+      ? `None of these shops sell separate switches for this board (it uses ${SOCKET_NAMES[board.socket_type] || "special"} sockets).`
+      : `None of these shops sell ${name} that fit this board.`;
+    message += included
+      ? ` That is fine: your board already comes with ${name}.`
+      : " A different board gives you more choice.";
+  } else if (hiddenByFit) {
+    message = `Nothing here fits your board and layout with these filters, but ${hiddenByFit} other ${hiddenByFit === 1 ? "option does" : "options do"} match.`;
+  }
+
+  const next = getNextStepGuidance();
+  const buttons = [
+    nothingFits && included && next.action !== cat ? ["emptyNextBtn", next.isFinish ? "Review my build" : next.label, "btn-primary-sm"] : null,
+    hasFilters && !nothingFits ? ["resetFiltersBtn", "Clear filters", "btn-secondary"] : null,
+    hiddenByFit ? ["showAllPartsBtn", "Show parts that may not fit", "btn-secondary"] : null,
+  ].filter(Boolean);
+  grid.innerHTML = `
+    <div class="empty-state">
+      <p>${escHtml(message)}</p>
+      <div class="empty-actions">
+        ${buttons.map(([id, label, cls]) => `<button type="button" class="${cls}" id="${id}">${escHtml(label)}</button>`).join("")}
+      </div>
+    </div>`;
+  document.getElementById("emptyNextBtn")?.addEventListener("click", () => handleGuidedAction(next.action));
+  document.getElementById("resetFiltersBtn")?.addEventListener("click", clearCategoryFilters);
+  document.getElementById("showAllPartsBtn")?.addEventListener("click", () => {
+    appState.strictCompat = false;
+    document.getElementById("compatToggle").checked = false;
+    updateFilterButtonBadge();
+    renderCatalog();
+  });
+}
+
 function clearCategoryFilters() {
   appState.searchQuery = "";
   appState.vendorFilter = "all";
-  appState.strictCompat = true;
   appState.pageLimit = PAGE_SIZE;
   Object.keys(appState.filters).forEach((k) => (appState.filters[k] = "all"));
   document.getElementById("searchInput").value = "";
   document.getElementById("vendorSelect").value = "all";
-  document.getElementById("compatToggle").checked = true;
   renderQuickChips();
   renderAdvancedFilters();
   updateFilterButtonBadge();
@@ -1622,15 +1824,7 @@ function clearCategoryFilters() {
 // ---------------------------------------------------------------------------
 
 function openPartDetail(item, options, returnFocusDescriptor = null) {
-  const cat = item.category;
-  const currentSel = appState.selection[cat];
-  const remembered = currentSel?.id === item.id && options.some((v) => v.label === currentSel.variantLabel)
-    ? currentSel.variantLabel
-    : appState.cardVariant.get(item.id);
-  const initialVar = options.find((v) => v.label === remembered)?.label
-    || options.find((v) => variantLayouts(item, v).includes(appState.layoutMode))?.label
-    || options[0].label;
-
+  const initialVar = defaultOptionLabel(item, options, getSelectedItem("board")?.item);
   detailState = { item, options, variantLabel: initialVar, activeImage: null, returnFocusDescriptor };
   renderPartDetail();
   openModal("partDetailModal");
@@ -1803,7 +1997,7 @@ function renderPartDetail() {
       const qtyHint = packInfo?.packsNeeded > 1
         ? ` Needs ${packInfo.packsNeeded} × ${packInfo.packQty}-pc packs for your ${getSelectedItem("board")?.item?.form_factor} board.`
         : "";
-      soundNote.textContent = `Open YouTube to hear this exact switch. Quick sample plays a general ${SOUND_PACK_META[packId]?.short || packId} reference.${qtyHint}`;
+      soundNote.textContent = `Open YouTube to hear this exact switch. Quick sample plays a general ${SOUND_PACK_META[packId]?.short || packId} reference.${qtyHint}${IS_IOS ? " " + IOS_SOUND_HINT : ""}`;
     } else {
       hearBtn.hidden = true;
       soundNote.hidden = true;
@@ -1894,45 +2088,50 @@ function applySurpriseBuild() {
   const layout = appState.layoutMode;
   const pickRand = (arr) => (arr.length ? arr[Math.floor(Math.random() * arr.length)] : null);
 
-  // Pick a compatible MX board + variant first, then validate every other slot with isCompatible().
-  const boardPairs = [];
-  for (const x of items) {
-    if (x.category !== "board" || x.form_factor === "Alice / Split") continue;
-    for (const v of x.variants) {
-      const r = resolveOption(x, v.label);
-      if (r.layouts.includes(layout) && r.socket_type === "mx") {
-        boardPairs.push({ item: x, variantLabel: v.label, resolved: r });
-      }
-    }
-  }
-  const barePairs = boardPairs.filter((p) => p.resolved.build_type === "barebone");
-  const chosenBoard = pickRand(barePairs) || pickRand(boardPairs);
+  // Flatten a category to purchasable options that ship from the EU (or the shop's own country).
+  const optionsOf = (cat) =>
+    items
+      .filter((x) => x.category === cat)
+      .flatMap((x) => x.variants.map((v) => ({ item: x, variantLabel: v.label, resolved: resolveOption(x, v.label) })))
+      .filter((p) => p.resolved.warehouse !== "CN");
+  const isCute = (p) =>
+    p.item.vendor_id === "yunzii" || (p.item.themes || []).some((t) => ["cat", "bear", "cute", "pastel", "botanical"].includes(t));
+
+  // Half the time a kit to build together, half the time a cute ready-made board. Choose a product first, then
+  // an option, so a board sold in 20 colours is not 20 times as likely.
+  const boards = optionsOf("board").filter(
+    (p) => p.item.form_factor !== "Alice / Split" && p.resolved.layouts.includes(layout) && p.resolved.socket_type === "mx"
+  );
+  const kits = boards.filter((p) => p.resolved.included_parts.length === 0);
+  const readyMade = boards.filter((p) => p.resolved.included_parts.length === 2);
+  const cuteReady = readyMade.filter(isCute);
+  const pickProduct = (pairs) => {
+    const id = pickRand([...new Set(pairs.map((p) => p.item.id))]);
+    return pickRand(pairs.filter((p) => p.item.id === id));
+  };
+  const pools = [kits, cuteReady.length ? cuteReady : readyMade].filter((pool) => pool.length);
+  const chosenBoard = pickProduct(pickRand(pools) || boards);
   if (!chosenBoard) return;
+  const included = chosenBoard.resolved.included_parts;
 
   const pickCompatibleOption = (cat, preferCute = false) => {
-    const all = [];
-    for (const x of items) {
-      if (x.category !== cat) continue;
-      for (const v of x.variants) {
-        const r = resolveOption(x, v.label);
-        if (isCompatible(r, chosenBoard.resolved)) {
-          all.push({ item: x, variantLabel: v.label, resolved: r });
-        }
-      }
-    }
-    if (preferCute) {
-      const cute = all.filter((p) => (p.item.themes || []).some((t) => ["cat", "bear", "cute", "pastel", "botanical"].includes(t)));
-      if (cute.length) return pickRand(cute);
-    }
-    return pickRand(all);
+    const all = optionsOf(cat).filter((p) => isCompatible(p.resolved, chosenBoard.resolved));
+    const cute = preferCute ? all.filter(isCute) : [];
+    return pickProduct(cute.length ? cute : all);
+  };
+  const pickSwitches = () => {
+    const needed = neededSwitchCount(chosenBoard.resolved);
+    const all = optionsOf("switch").filter((p) => isCompatible(p.resolved, chosenBoard.resolved));
+    const onePack = all.filter((p) => isOnePackFit(p.resolved.pack_qty, needed));
+    return pickProduct(onePack.length ? onePack : all);
   };
 
   const chosen = {
     board: chosenBoard,
-    switch: pickCompatibleOption("switch"),
-    keycap: pickCompatibleOption("keycap", true),
+    switch: included.includes("switch") ? null : pickSwitches(),
+    keycap: included.includes("keycap") ? null : pickCompatibleOption("keycap", true),
     artisan: pickCompatibleOption("artisan", true),
-    deskmat: pickCompatibleOption("deskmat"),
+    deskmat: pickCompatibleOption("deskmat", true),
     cable: pickCompatibleOption("cable"),
     wrist_rest: null,
     stabilizer: null,
@@ -2016,7 +2215,7 @@ function refreshFinishModalContent() {
   const leadEl = document.getElementById("finishModalLead");
 
   const ev = evaluateBuild();
-  const { pickedSlots, corePicked, missingCore, hardIssues, advisories, status } = ev;
+  const { pickedSlots, included, corePicked, missingCore, hardIssues, advisories, status } = ev;
   if (!pickedSlots.length) {
     closeModal("finishModal");
     return;
@@ -2033,6 +2232,7 @@ function refreshFinishModalContent() {
     titleEl.textContent = "Your build is ready";
     leadEl.textContent = "Check your picks, add a note if you want, and send the list on WhatsApp.";
   }
+  if (appState.stockDateText) leadEl.textContent += ` Stock was last checked on ${appState.stockDateText}.`;
 
   const board = getSelectedItem("board")?.item || null;
   listEl.innerHTML = pickedSlots
@@ -2059,6 +2259,17 @@ function refreshFinishModalContent() {
           </div>
         </div>`;
     })
+    .join("") + included
+    .map(
+      (slot) => `
+        <div class="summary-row is-included">
+          <span class="build-pick-check" aria-hidden="true">✓</span>
+          <div class="summary-info">
+            <span class="summary-slot">${SLOT_LABELS[slot]}</span>
+            <strong>Included with your board</strong>
+          </div>
+        </div>`
+    )
     .join("");
 
   listEl.querySelectorAll("[data-summary-remove]").forEach((btn) => {
@@ -2226,6 +2437,16 @@ async function init() {
     return;
   }
 
+  const checked = new Date(appState.catalog.stock_checked_at);
+  if (!Number.isNaN(checked.getTime())) {
+    appState.stockDateText = checked.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  }
+  document.getElementById("switchGlossaryList").innerHTML = SWITCH_GLOSSARY.map(
+    ([term, meaning]) => `<dt>${escHtml(term)}</dt><dd>${escHtml(meaning)}</dd>`
+  ).join("");
+  document.getElementById("iosSoundHint").textContent = IOS_SOUND_HINT;
+  document.getElementById("iosSoundHint").hidden = !IS_IOS;
+
   appState.itemsById.clear();
   for (const it of appState.catalog.items) appState.itemsById.set(it.id, it);
 
@@ -2342,6 +2563,7 @@ async function init() {
 
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(PREVIOUS_BUILD_KEY);
       localStorage.removeItem("dream_keeb_christmas_v1");
     } catch {
       // ignore
@@ -2367,6 +2589,7 @@ async function init() {
     }
 
     latest3dBuild = null;
+    failed3d = false;
     if (!loading3d) {
       preview3d?.dispose();
       preview3d = null;
@@ -2384,7 +2607,7 @@ async function init() {
     for (const slot of SLOT_IDS) appState.selection[slot] = null;
     appState.customNote = "";
     appState.cardVariant.clear();
-    appState.importedBuildBackup = null;
+    endImport();
     appState.unavailableNotices = [];
 
     const kbWrap = document.getElementById("keyboardCanvasWrap");
@@ -2436,6 +2659,7 @@ async function init() {
   document.getElementById("kb3dRetryBtn").addEventListener("click", () => {
     preview3d?.dispose();
     preview3d = null;
+    failed3d = false;
     document.querySelector('[data-stage-mode="3d"]').focus();
     renderStage();
   });
@@ -2491,14 +2715,15 @@ async function init() {
   document.getElementById("restoreSavedBuildBtn")?.addEventListener("click", () => {
     if (!appState.importedBuildBackup) return;
     const backup = appState.importedBuildBackup;
-    appState.importedBuildBackup = null;
+    endImport();
     applyRestoredState(backup);
     syncLayoutButtons();
     reconcileVariantsForLayout();
+    saveStateLocal();
     renderAll();
   });
   document.getElementById("adoptSharedBuildBtn")?.addEventListener("click", () => {
-    appState.importedBuildBackup = null;
+    endImport();
     saveStateLocal();
     renderImportedBanner();
   });

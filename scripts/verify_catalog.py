@@ -28,6 +28,17 @@ from enrich_catalog import (  # noqa: E402  (shared rules: the verifier uses the
     is_addon_keycap_variant,
     scrub_prices,
 )
+from switch_models import (  # noqa: E402
+    PACK_PROFILE,
+    describe_option,
+    describe_switch,
+    MAX_GIFT_PACK,
+    extract_pack_qty,
+    parse_actuation_force,
+    parse_long_pole,
+    parse_lubed,
+    parse_pins,
+)
 
 
 def iter_strings(obj):
@@ -63,7 +74,55 @@ def check_palette(pal: dict, item_id: str) -> None:
     assert contrast_ratio(pal["alpha"], pal["legend"]) >= 4.5, f"Illegible legend on {item_id}"
 
 
+def check_switch_text_rules() -> None:
+    """Shop wordings that were misread before. Independent of what is in stock today."""
+    for text, grams in {
+        "Actuation Force: 48gf Bottom-out Force: 63gf": 48,
+        "Bottom-out Force 62g or 68g": None,
+        "Work Force: 40 ± 5 gf Min Trigger Force: 30gf Min": 40,
+        "mit 58 gf Bottom-out (52 gf Auslösekraft, 18-mm-Feder)": 52,
+        "Betätigungskraft (Operating Force): ca. 50 gf ± 2 gf Bottom-Out-Kraft: ca. 58 gf": 50,
+        "Tactile Force: 53 ± 5 gf": None,
+    }.items():
+        assert parse_actuation_force(text) == grams, f"Force misread in {text!r}: {parse_actuation_force(text)}"
+    for text, qty in {
+        "Pack Size 10 switches": 10, "35-stueck": 35, "x10": 10, "KS-3 X1 Milky Pro Switch": None, "Milk V2 5-Pin Switch": None,
+        "Creamy Blue U1 Switch (Tactile, 100pcs)": 100, "450 switches pack": 450, "Gift: 10pcs switch": None,
+    }.items():
+        assert extract_pack_qty(text) == qty, f"Pack size misread in {text!r}: {extract_pack_qty(text)}"
+    assert extract_pack_qty("70 / Red", is_label=True) == 70
+    for text, lubed in {
+        "CS Jelly Black (Lubed)": True, "Factory Lubed Yes": True, "Werkseitige Schmierung": True, "Factory Lubed No": False,
+        "non lubrificati": False, "Factory Lubed or Unlubed": None, "LED Defuser NO Lubrication YES": True, "POM stem": None,
+    }.items():
+        assert parse_lubed(text) is lubed, f"Lube misread in {text!r}: {parse_lubed(text)}"
+    for text, long_pole in {
+        "aber kein ausgeprägter Long Pole.": False, "etwas mehr Hub als ein Long Pole": False, "Linear, normal pole POM Stem": False,
+        "uses a long-poled stem": True, "materials and pole bottom-out": True, "Linear Switch": None,
+    }.items():
+        assert parse_long_pole(text) is long_pole, f"Long pole misread in {text!r}: {parse_long_pole(text)}"
+    for text, pins in {"Pins: 5 Pins": 5, "3 Pins": 3, "5-pin (kann auf 3 Pins geändert werden)": 5, "PCB mount": 5, "POM": None}.items():
+        assert parse_pins(text) == pins, f"Pins misread in {text!r}: {parse_pins(text)}"
+
+    # Listings that give forces but no feel: the curated table decides, and it is not shown as a guess.
+    for title, kind in {
+        "TTC Golden Blue Switch(10pcs)": "clicky", "TTC Gold Blue Switch 45pcs": "clicky", "Jwick Taro BoBo Switch(10pcs)": "tactile",
+        "Everglide Switch(10pcs)": "tactile", "Keychron Camo Schalter": "linear", "Switch Keychron Camo": "linear",
+        "Keyfirst Bling Switch(5pcs)": "linear", "Keyfirst Cream Switch(10pcs)": "linear", "QeekeStudio YunMu Switch (35pcs)": "linear",
+    }.items():
+        spec = describe_switch(title, "Operating Force: 45±5gf", [])
+        assert spec["switch_type"] == kind and "type_inferred" not in spec, f"{title}: {spec['switch_type']}, expected {kind}"
+    assert describe_switch("Cream Switch(10pcs)", "", []).get("type_inferred"), "An unidentified switch must be marked as a guess"
+
+    mx2a = describe_switch("Set di switch Cherry MX2A", "", [])
+    assert describe_option("Set di switch Cherry MX2A", "", "Silenzioso RGB Rosso / 35 interruttori", mx2a)["switch_type"] == "silent"
+    capv2 = describe_switch("Gateron Cap V2 Schalter Set", "", [])
+    for label, kind in {"Goldgelber Deckel": "linear", "Goldbrauner Deckel": "tactile", "Blauer Deckel": "clicky"}.items():
+        assert describe_option("Gateron Cap V2 Schalter Set", "", label, capv2)["switch_type"] == kind, label
+
+
 def main() -> None:
+    check_switch_text_rules()
     catalog_path = ROOT / "data" / "catalog.json"
     assert catalog_path.exists(), "data/catalog.json is missing"
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
@@ -81,6 +140,9 @@ def main() -> None:
     assert detect_variant_layouts("DE-ISO", is_barebone=True) == ["ISO-IT"]
     for variant in ("Portugal-ISO", "Regno Unito-ISO", "Svizzera-ISO", "Russo-ANSI"):
         assert not {"ANSI", "ISO-IT"}.intersection(detect_variant_layouts(variant) or []), variant
+
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T.+", catalog.get("stock_checked_at", "")), "Missing stock snapshot date"
+    assert catalog["stock_checked_at"] <= catalog["generated_at"], "Stock snapshot is newer than the catalog"
 
     items = catalog.get("items", [])
     assert len(items) >= 500, f"Expected >= 500 catalog items, got {len(items)}"
@@ -169,6 +231,11 @@ def main() -> None:
             assert it.get("led_orientation") in {"south", "north", "unspecified"}, f"Bad led_orientation on {it['id']}"
             assert it.get("has_backlight") in {True, False, None}, f"Bad has_backlight on {it['id']}"
             for v in it["variants"]:
+                spec = {**it, **v}
+                assert spec["included_parts"] in ([], ["switch"], ["switch", "keycap"]), f"Bad included_parts on {it['id']}"
+                assert (spec["build_type"] == "barebone") == (spec["included_parts"] != ["switch", "keycap"]), (
+                    f"Included parts contradict build type on {it['id']} / {v['label']}"
+                )
                 assert not re.search(r"\b(non[- ]?hot[- ]?swap|solder(?:ed|ing)?|hand[- ]?solder|electro[- ]?capacitive)\b", v["label"], re.I), (
                     f"Non-hotswap/solder/EC board leaked: {it['title']} / {v['label']}"
                 )
@@ -193,8 +260,19 @@ def main() -> None:
             }
             assert it.get("sound_pack") in valid_packs, f"Invalid sound_pack on {it['id']}: {it.get('sound_pack')}"
             for v in it["variants"]:
-                if "sound_pack" in v:
-                    assert v["sound_pack"] in valid_packs, f"Invalid variant sound_pack on {it['id']}: {v['sound_pack']}"
+                spec = {**it, **v}
+                assert spec["sound_pack"] in valid_packs, f"Invalid variant sound_pack on {it['id']}: {spec['sound_pack']}"
+                assert spec["sound_profile"] == PACK_PROFILE[spec["sound_pack"]], (
+                    f"Sound label and recording disagree on {it['id']} / {v['label']}"
+                )
+                assert (spec["switch_type"] == "linear") == (spec["sound_profile"] in {"thocky", "clacky", "creamy"}), it["id"]
+                for key in ("factory_lubed", "long_pole"):
+                    assert spec[key] in (True, False, None), f"Bad {key} on {it['id']}"
+                assert spec["pin_count"] in (3, 5, None), f"Bad pin_count on {it['id']}"
+                assert spec["actuation_g"] is None or 20 <= spec["actuation_g"] <= 90, f"Bad force on {it['id']} / {v['label']}"
+                qty = spec["pack_qty"]
+                assert qty is None or qty >= 4, f"Implausible pack of {qty} on {it['id']} / {v['label']}"
+                assert qty is None or qty <= MAX_GIFT_PACK, f"Wholesale pack of {qty} on {it['id']} / {v['label']}"
 
     # 3. Verify coverage of all user-requested categories & themes
     for cat in ("board", "switch", "keycap", "artisan", "deskmat", "cable", "wrist_rest", "stabilizer"):
@@ -292,6 +370,92 @@ def main() -> None:
         v.get("switch_type") == "clicky" and v.get("sound_pack") == "mx_blue"
         for v in akko_pack[0]["variants"] if "click" in v["label"].lower()
     ), "Akko Click variant must resolve to clicky / mx_blue"
+
+    # 3c. Real-product regression fixtures (Opus 5.6 review: H2-H5 and switch metadata)
+    by_id = {x["id"]: x for x in items}
+    for banned_id, what in {
+        "monacokeys_10517518418253": "springs sold as switches",
+        "monacokeys_10604495634765": "hot-swap sockets sold as switches",
+        "monacokeys_10380182520141": "switch storage box",
+        "keychron_de_7234609741961": "switch top housing + stem only",
+        "keyoo_2737": "ISO-Enter RK71 keyboard in cables",
+        "keygem_8330995368204": "B-stock MODE Envoy chassis in deskmats",
+        "keygem_7960952897804": "deskmat bag",
+        "keygem_8387071082764": "40s keycap kit in deskmats",
+        "keygem_11506051940620": "40s keycap kit in deskmats",
+        "keygem_8276495073548": "novelty keycaps in deskmats",
+        "candykeys_16250196394328": "Enter key in Esc artisans",
+        "candykeys_16250196033880": "Enter key in Esc artisans",
+        "candykeys_16250196951384": "Enter key in Esc artisans",
+        "candykeys_16260910678360": "Enter key in Esc artisans",
+        "coffeekeys_11231388926289": "[Preorder] title",
+        "coffeekeys_10915269607761": "[Preorder] title",
+        "eloquentclicks_11267713597778": "preorder tag",
+        "oblotzky_16603285881100": "group-buy tag",
+        "oblotzky_16603386085644": "pre-order tag",
+        "monacokeys_10526729437517": "Group Buy tag",
+        "deltakeyco_9766326829397": "Spanish QWERTY-ES EVO80",
+    }.items():
+        assert banned_id not in by_id, f"Excluded product leaked back into catalog: {banned_id} ({what})"
+    assert "keygem_8623830368524" not in by_id or by_id["keygem_8623830368524"]["category"] == "keycap", "Keycaps filed as deskmat"
+    assert detect_variant_layouts("QWERTY-ES / Ink") == ["__foreign__"]
+    for it in items:
+        assert "restposten" not in it["title"].lower(), f"Shop noise in title: {it['title']}"
+        assert not re.search(r"pre-?order|vorbestell", " ".join(v["label"] for v in it["variants"]), re.I), f"Pre-order option on {it['id']}"
+        if "mtnu" in it["title"].lower():
+            assert it["profile"] == "MTNU", f"MTNU set tagged {it['profile']}: {it['title']}"
+        for v in it["variants"]:
+            is_cn = bool(re.search(r"\((?:cn|china)\)|china warehouse", v["label"], re.I))
+            assert (v.get("warehouse") == "CN") == is_cn, f"Unflagged China warehouse on {it['id']} / {v['label']}"
+
+    def specs(item_id: str, label: str = "") -> dict:
+        """Effective specs of the first option containing `label`; {} when the product has sold out."""
+        it = by_id.get(item_id)
+        return next(({**it, **v} for v in it["variants"] if label.lower() in v["label"].lower()), {}) if it else {}
+
+    expected = {
+        ("candykeys_15456714129752", "65 Kit"): {"supported_form_factors": ["65%"]},
+        ("candykeys_15456706920792", ""): {"has_knob": True, "included_parts": []},
+        ("oblotzky_8420882940172", "JUNE"): {"included_parts": []},
+        ("keygem_7615293915389", ""): {"included_parts": []},
+        ("eloquentclicks_10498481946962", ""): {"included_parts": []},
+        ("keygem_8437840314636", ""): {"included_parts": ["switch", "keycap"]},
+        ("eloquentclicks_10356089848146", ""): {"included_parts": ["switch", "keycap"], "socket_type": "gateron_lp_3"},
+        ("keychron_de_6953549070473", "With Switch"): {"included_parts": ["switch"]},
+        ("keychron_de_6953548644489", "Barebone"): {"included_parts": []},
+        ("splitkb_9131305173339", "Nocturnal"): {"actuation_g": 20, "switch_type": "silent"},
+        ("splitkb_9131305173339", "Bokeh"): {"actuation_g": 50},
+        ("deltakeyco_11767429005653", "42g"): {"actuation_g": 42},
+        ("deltakeyco_11767429005653", "48g"): {"actuation_g": 48},
+        ("deltakeyco_8626385060181", ""): {"actuation_g": None, "switch_type": "tactile", "long_pole": True, "pack_qty": 10},
+        ("deltakeyco_8626398331221", ""): {"actuation_g": None, "switch_type": "silent"},
+        ("akko_eu_7712373997767", ""): {"actuation_g": 40},
+        ("keygem_8131239837964", ""): {"actuation_g": 48},
+        ("yunzii_7748377772274", "Green"): {"actuation_g": 80},
+        ("yunzii_7747736240370", ""): {"switch_type": "clicky", "sound_pack": "mx_blue", "actuation_g": 37},
+        ("yunzii_7748353130738", ""): {"switch_type": "tactile", "sound_profile": "tactile"},
+        ("yunzii_7747701735666", ""): {"switch_type": "tactile", "sound_profile": "tactile"},
+        ("deltakeyco_8931584508245", ""): {"switch_type": "tactile", "pack_qty": 10},
+        ("yunzii_7748391993586", "Jade"): {"actuation_g": 50, "switch_type": "clicky"},
+        ("yunzii_7748391993586", "Mute Pink"): {"actuation_g": None, "switch_type": "silent"},
+        ("akko_eu_7665038622919", "CS Wine White"): {"actuation_g": 36, "switch_type": "tactile"},
+        ("keychron_it_7398706020535", "Silenzioso"): {"switch_type": "silent", "sound_pack": "silent"},
+        ("candykeys_15455970361688", ""): {"factory_lubed": True},
+        ("coffeekeys_6732215091327", ""): {"factory_lubed": False},
+        ("monacokeys_10988848120141", ""): {"long_pole": False},
+        ("monacokeys_11115196612941", ""): {"long_pole": False},
+        ("splitkb_7534905360643", ""): {"long_pole": True, "pin_count": 5},
+        ("candykeys_15453824188760", ""): {"long_pole": True},
+        ("deltakeyco_9873051025749", ""): {"long_pole": True, "pack_qty": 10},
+        ("keyoo_13199", "35"): {"pack_qty": 35},
+        ("keyoo_13199", "105"): {"pack_qty": 105},
+    }
+    for (item_id, label), want in expected.items():
+        have = specs(item_id, label)
+        for key, value in want.items():
+            assert not have or have[key] == value, f"{item_id} / {label or 'first option'}: {key} is {have[key]!r}, expected {value!r}"
+    checked = sum(1 for item_id, label in expected if specs(item_id, label))
+    assert checked >= len(expected) // 2, "Most switch fixtures are out of the catalog: refresh them"
 
     # 4. Verify required static files exist
     for rel in (

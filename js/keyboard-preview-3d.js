@@ -508,7 +508,7 @@ export class KeyboardPreview3D {
     canvas.className = "kb3d-canvas";
     canvas.tabIndex = 0;
     canvas.setAttribute("role", "group");
-    canvas.setAttribute("aria-label", "3D keyboard. Drag or use arrow keys to rotate, plus and minus to zoom, Home to reset. Tap a key or type to hear switches.");
+    canvas.setAttribute("aria-label", "3D keyboard. Drag sideways or use arrow keys to rotate, pinch, scroll or press plus and minus to zoom, Home to reset. Tap a key or type to hear switches.");
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer = renderer;
@@ -719,7 +719,10 @@ export class KeyboardPreview3D {
         this.dragState.moved += Math.hypot(dx, dy);
         this.dragState.lastX = e.clientX;
         this.dragState.lastY = e.clientY;
-        if (this.dragState.moved >= 7) this._orbit(-dx * 0.0085, dy * 0.0075);
+        // A vertical swipe belongs to the page (touch-action: pan-y), so a finger only turns the board
+        // sideways. The Top / Front / Angle buttons tilt it.
+        const tilt = e.pointerType === "touch" ? 0 : dy * 0.0075;
+        if (this.dragState.moved >= 7) this._orbit(-dx * 0.0085, tilt);
       }
     });
 

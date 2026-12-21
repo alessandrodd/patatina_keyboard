@@ -255,7 +255,7 @@
                 </div>
                 <div class="kb3d-viewport" hidden>
                   <div class="kb3d-controls" role="group" aria-label="3D camera view">
-                    <span class="kb3d-hint">Drag to rotate · Scroll to zoom · Tap keys</span>
+                    <span class="kb3d-hint">Drag to rotate · Scroll or pinch to zoom · Tap keys</span>
                     <div class="kb3d-presets">
                       <button type="button" class="kb3d-preset" data-preset="angle">Angle</button>
                       <button type="button" class="kb3d-preset" data-preset="front">Front</button>
@@ -295,7 +295,7 @@
 
           <!-- Shared-build protection banner (shown when opening a #build= link over an existing saved build) -->
           <div id="importedBuildBanner" class="imported-banner" role="region" aria-label="Shared build notice" hidden>
-            <p class="imported-banner-text">Viewing a shared build — your own saved build is still safe.</p>
+            <p class="imported-banner-text" id="importedBannerText">Viewing a shared build — your own saved build is still safe.</p>
             <div class="imported-banner-actions">
               <button type="button" class="btn-secondary btn-sm" id="restoreSavedBuildBtn">Restore my build</button>
               <button type="button" class="btn-primary-sm" id="adoptSharedBuildBtn">Use this build</button>
@@ -367,8 +367,9 @@
               </button>
             </div>
 
-            <!-- 1 calm row of friendly quick chips -->
+            <!-- 1 calm row of friendly quick chips, with the live result count always visible below it -->
             <div class="quick-chips" id="quickChips"></div>
+            <p class="results-count" id="resultsCount" role="status" aria-live="polite"></p>
 
             <!-- Collapsible Advanced Filters Drawer -->
             <div class="filters-drawer" id="filtersDrawer" hidden>
@@ -381,11 +382,17 @@
                   <input type="checkbox" id="compatToggle" checked />
                   Only compatible parts
                 </label>
-                <span class="results-count" id="resultsCount" role="status" aria-live="polite"></span>
                 <button type="button" class="btn-text-subtle" id="clearFiltersBtn">Clear filters</button>
               </div>
             </div>
           </div>
+
+          <p class="picker-note" id="pickerNote" hidden></p>
+          <details class="glossary" id="switchGlossary" hidden>
+            <summary>What do these switch words mean?</summary>
+            <dl id="switchGlossaryList"></dl>
+            <p id="iosSoundHint" hidden></p>
+          </details>
 
           <!-- Product Grid (Photo-first cards for visual parts, audio-first rows for switches) -->
           <div class="catalog-grid" id="catalogGrid"></div>
