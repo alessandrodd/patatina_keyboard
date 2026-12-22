@@ -308,9 +308,11 @@ function includedSlots(board = getSelectedItem("board")?.item) {
   return board?.included_parts || [];
 }
 
+/* PUBLIC-EDITION: uncomment when showing stock snapshot dates publicly
 function stockChecked() {
   return appState.stockDateText ? `stock checked ${appState.stockDateText}` : "";
 }
+*/
 
 /** Option name without its pack size: "Red / 35 Switches" and "Red / 110 Switches" are the same switch. */
 function switchModelKey(label) {
@@ -520,6 +522,7 @@ function evaluateBuild() {
   if (swaps.length) {
     advisories.push(`Your board already comes with ${swaps.join(" and ")}. The ${swaps.join(" and ")} you picked are an optional swap, not something you need.`);
   }
+  /* PUBLIC-EDITION: uncomment shipping/customs & pack-verification disclaimers for public release
   const fromChina = pickedSlots.filter((s) => getSelectedItem(s).item.warehouse === "CN").map((s) => SLOT_LABELS[s].toLowerCase());
   if (fromChina.length) {
     advisories.push(`Ships from a warehouse in China (${fromChina.join(", ")}): delivery takes longer and customs may apply.`);
@@ -532,6 +535,7 @@ function evaluateBuild() {
       advisories.push(`Verify the switch pack quantity on the shop page for your ${board.form_factor} board (~${pack.neededKeys} keys).`);
     }
   }
+  */
 
   let status = "ready";
   if (pickedSlots.length === 0) status = "empty";
@@ -1433,7 +1437,7 @@ function renderAdvancedFilters() {
         ["medium", "Medium (43–52g)"],
         ["heavy", "Heavy (53g+)"],
       ]) +
-      (f.actuationForce === "all" ? "" : `<p class="filter-hint">Switches whose shop lists no force are hidden.</p>`) +
+      /* PUBLIC-EDITION: (f.actuationForce === "all" ? "" : `<p class="filter-hint">Switches whose shop lists no force are hidden.</p>`) + */
       section("Specs", "switchFeature", [
         ["all", "Any"],
         ["lubed", "Factory lubed"],
@@ -1522,10 +1526,15 @@ function buildItemTags(item) {
       tags.push(item.has_backlight === true ? "North-facing LED" : item.has_backlight === false ? "North-facing PCB (no RGB)" : "North-facing PCB");
     }
   } else if (item.category === "switch") {
-    tags.push(`${capitalize(item.switch_type)}${item.type_inferred ? " (our guess: not stated by the shop)" : ""}`);
+    /* PUBLIC-EDITION: tags.push(`${capitalize(item.switch_type)}${item.type_inferred ? " (our guess: not stated by the shop)" : ""}`); */
+    tags.push(capitalize(item.switch_type));
     tags.push(SOUND_DESCRIPTIONS[item.sound_profile] || item.sound_profile);
+    /* PUBLIC-EDITION:
     tags.push(item.actuation_g ? `${item.actuation_g}g actuation` : "Force not listed");
     tags.push(item.pack_qty ? `${item.pack_qty} pcs/pack` : "Pack size: see shop");
+    */
+    if (item.actuation_g) tags.push(`${item.actuation_g}g actuation`);
+    if (item.pack_qty) tags.push(`${item.pack_qty} pcs/pack`);
     if (item.factory_lubed) tags.push("Factory lubed");
     else if (item.factory_lubed === false) tags.push("Not lubed");
     if (item.long_pole) tags.push("Long-pole");
@@ -1545,7 +1554,7 @@ function buildItemTags(item) {
     tags.push(item.keycap_stem === "choc" ? "Choc stem" : "MX stem");
     tags.push("1u Esc accent");
   }
-  if (item.warehouse === "CN") tags.push("Ships from China");
+  /* PUBLIC-EDITION: if (item.warehouse === "CN") tags.push("Ships from China"); */
   return tags.filter(Boolean);
 }
 
@@ -1634,7 +1643,8 @@ function renderCatalog() {
 
   const items = getFilteredItems();
   const board = getSelectedItem("board")?.item;
-  countEl.textContent = [`${items.length} option${items.length === 1 ? "" : "s"}`, stockChecked()].filter(Boolean).join(" · ");
+  /* PUBLIC-EDITION: countEl.textContent = [`${items.length} option${items.length === 1 ? "" : "s"}`, stockChecked()].filter(Boolean).join(" · "); */
+  countEl.textContent = `${items.length} option${items.length === 1 ? "" : "s"}`;
   renderPickerNote(cat, board);
   grid.classList.toggle("is-switch-list", cat === "switch");
 
@@ -1665,7 +1675,7 @@ function renderCatalog() {
             </button>
             <div class="switch-info">
               <button type="button" class="switch-title-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="title" title="${escHtml(item.title)}">${escHtml(item.title)}</button>
-              <div class="switch-sub">${escHtml(buildCompactMeta(resolved, board))}${optDisplay ? ` · ${escHtml(optDisplay)}` : ""}${resolved.warehouse === "CN" ? ` · Ships from China` : ""}</div>
+              <div class="switch-sub">${escHtml(buildCompactMeta(resolved, board))}${optDisplay ? ` · ${escHtml(optDisplay)}` : ""}${"" /* PUBLIC-EDITION: resolved.warehouse === "CN" ? " · Ships from China" : "" */}</div>
             </div>
             <div class="switch-actions">
               ${options.length > 1 ? `<button type="button" class="btn-options-pill" data-open-detail="${escHtml(item.id)}" data-ctrl="opts" title="Choose switch option or pack size">${options.length} opts</button>` : ""}
@@ -1695,8 +1705,7 @@ function renderCatalog() {
             <button type="button" class="part-media-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="media" aria-label="View details for ${escHtml(item.title)}">
               <img src="${escHtml(thumbUrl(resolved.image, 520))}" data-fallback-src="${escHtml(item.image)}" alt="" loading="lazy" decoding="async"/>
               ${showDots ? `<div class="palette-dots" aria-hidden="true"><span style="background:${escHtml(firstColor)}"></span><span style="background:${escHtml(resolved.palette.mod)}"></span><span style="background:${escHtml(resolved.palette.accent)}"></span></div>` : ""}
-              ${compatOk ? "" : `<span class="compat-warn-badge">Check fit</span>`}
-              ${compatOk && resolved.warehouse === "CN" ? `<span class="compat-warn-badge">Ships from China</span>` : ""}
+              ${compatOk ? "" : `<span class="compat-warn-badge">Check fit</span>`}${"" /* PUBLIC-EDITION: compatOk && resolved.warehouse === "CN" ? '<span class="compat-warn-badge">Ships from China</span>' : "" */}
             </button>
             <div class="part-body">
               <button type="button" class="part-title-btn" data-open-detail="${escHtml(item.id)}" data-ctrl="title" title="${escHtml(item.title)}">${escHtml(item.title)}</button>
@@ -1759,7 +1768,7 @@ function renderPickerNote(cat, board) {
   if (isIncluded) {
     note.textContent = `Your board already comes with ${SLOT_LABELS[cat].toLowerCase()}, so you can skip this step. Pick here only if you want to swap them.`;
   }
-  document.getElementById("switchGlossary").hidden = cat !== "switch";
+  /* PUBLIC-EDITION: const glossary = document.getElementById("switchGlossary"); if (glossary) glossary.hidden = cat !== "switch"; */
 }
 
 function renderEmptyState(grid, cat, board) {
@@ -1992,12 +2001,16 @@ function renderPartDetail() {
       const hearLabel = hearBtn.querySelector("span");
       if (hearLabel) hearLabel.textContent = "Quick sample";
       hearBtn.onclick = () => playSwitchDemo(hearBtn, packId, "Quick sample");
+      /* PUBLIC-EDITION:
       soundNote.hidden = false;
       const packInfo = computeSwitchPacks(getSelectedItem("board")?.item, resolved);
       const qtyHint = packInfo?.packsNeeded > 1
         ? ` Needs ${packInfo.packsNeeded} × ${packInfo.packQty}-pc packs for your ${getSelectedItem("board")?.item?.form_factor} board.`
         : "";
       soundNote.textContent = `Open YouTube to hear this exact switch. Quick sample plays a general ${SOUND_PACK_META[packId]?.short || packId} reference.${qtyHint}${IS_IOS ? " " + IOS_SOUND_HINT : ""}`;
+      */
+      soundNote.hidden = !IS_IOS;
+      soundNote.textContent = IS_IOS ? IOS_SOUND_HINT : "";
     } else {
       hearBtn.hidden = true;
       soundNote.hidden = true;
@@ -2232,7 +2245,7 @@ function refreshFinishModalContent() {
     titleEl.textContent = "Your build is ready";
     leadEl.textContent = "Check your picks, add a note if you want, and send the list on WhatsApp.";
   }
-  if (appState.stockDateText) leadEl.textContent += ` Stock was last checked on ${appState.stockDateText}.`;
+  /* PUBLIC-EDITION: if (appState.stockDateText) leadEl.textContent += ` Stock was last checked on ${appState.stockDateText}.`; */
 
   const board = getSelectedItem("board")?.item || null;
   listEl.innerHTML = pickedSlots
@@ -2437,15 +2450,23 @@ async function init() {
     return;
   }
 
+  /* PUBLIC-EDITION: uncomment stock check date & beginner switch glossary for public launch
   const checked = new Date(appState.catalog.stock_checked_at);
   if (!Number.isNaN(checked.getTime())) {
     appState.stockDateText = checked.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   }
-  document.getElementById("switchGlossaryList").innerHTML = SWITCH_GLOSSARY.map(
-    ([term, meaning]) => `<dt>${escHtml(term)}</dt><dd>${escHtml(meaning)}</dd>`
-  ).join("");
-  document.getElementById("iosSoundHint").textContent = IOS_SOUND_HINT;
-  document.getElementById("iosSoundHint").hidden = !IS_IOS;
+  const glossaryList = document.getElementById("switchGlossaryList");
+  if (glossaryList) {
+    glossaryList.innerHTML = SWITCH_GLOSSARY.map(
+      ([term, meaning]) => `<dt>${escHtml(term)}</dt><dd>${escHtml(meaning)}</dd>`
+    ).join("");
+  }
+  const iosHint = document.getElementById("iosSoundHint");
+  if (iosHint) {
+    iosHint.textContent = IOS_SOUND_HINT;
+    iosHint.hidden = !IS_IOS;
+  }
+  */
 
   appState.itemsById.clear();
   for (const it of appState.catalog.items) appState.itemsById.set(it.id, it);
