@@ -470,29 +470,29 @@ FORM_FACTOR_PATTERNS: list[tuple[str, str, str]] = [
     (
         "60%",
         r"(?<!\d)60%|\b(60 percent|60-percent|61-key|61 key)\b",
-        r"\b(cat60|chroma 60|q4|v4|k12|k9|tofu60|neo60|gh60|pok3r|agar|d60|one 2 mini|nexus)\b",
+        r"\b(cat60|chroma 60|q4|v4|k12|k9|tofu60|neo60|gh60|pok3r|agar|d60|dk1-60|one 2 mini|nexus)\b",
     ),
     (
         "65%",
         r"(?<!\d)65%|\b(65 percent|65-percent|68-key|67-key|68 key|66-key)\b",
-        r"\b(q2|q7|v2|k6|k7|neo65|zoom65|qk65|tofu65|lucky65|kbd67|3068|m7w|mu01|yu01|c68|al65|al66|al68|"
+        r"\b(q2|q7|v2|k6|k7|neo65|zoom65|qk65|tofu65|lucky65|nd65|luminkey65|kbd67|3068|m7w|mu01|yu01|c68|al65|al66|al68|"
         r"al71|b68|x71|kc68|ikki68|eif68|paw65|if68|3068b|s-k71|bauer lite|k14)\b",
     ),
     (
         "75%",
         r"(?<!\d)75%|\b(75 percent|75-percent|75-key|84-key|82-key|84 key|82 key)\b",
-        r"\b(q1|v1|k2|k3|p1|m1|m1w|5075|3084|mod007|mod 007|neo75|zoom75|qk75|rainy75|bridge75|nd75|"
+        r"\b(q1|v1|k2|k3|p1|m1|m1w|5075|3084|mod007|mod 007|neo75|zoom75|qk75|evo75|rainy75|bridge75|nd75|luminkey75(?:v2)?|"
         r"mu02|al75|b75|c75|yz75|yz84|x75|ql75|kc84|id80|sat75|magi75|node75|air75|halo75)\b",
     ),
     (
         "TKL (80%)",
         r"(?<!\d)80%|\b(tkl|80 percent|tenkeyless|87-key|88-key|87 key|tenkey less)\b",
-        r"\b(q3|v3|k8|k1|m3|m3w|5087|neo80|zoom tkl|qk80|crush80|evo80|tiger|al80|b87|yz87|smurve80|tac87|c1|c3|8bitdo retro)\b",
+        r"\b(q3|v3|k8|k1|m3|m3w|5087|neo80(?:v2)?|zoom\s*tkl|qk80|crush80|evo80|tiger|al80|b87|yz87|smurve80|tac87|c1|c3|8bitdo retro)\b",
     ),
     (
         "Full / 96%",
         r"(?<!\d)(100|96|98)%|\b(1800|full[- ]size|104-key|108-key|100-key|98-key|104 key)\b",
-        r"\b(q5|q6|v5|v6|k4|k5|k10|k17|m2|m5|5098|5108|3098|3108|qk100|al98|b98|b104|c98|x98|"
+        r"\b(q5|q6|v5|v6|k4|k5|k10|k17|m2|m5|5098|5108|3098|3108|neo98|neo108|zoom98|qk100|nd104|al98|b98|b104|c98|x98|"
         r"yz98|if98|if99|node100|air100|c2)\b",
     ),
 ]
@@ -533,7 +533,7 @@ KIT_TITLE_RE = re.compile(r"\b(?:praxis im|bauer lite|tofu\s?60 3\.0|idobao id\d
 
 def detect_included_parts(build_type: str, label: str) -> list[str]:
     """Which of the parts chosen in the app already come in the box ([] for a barebone kit)."""
-    if re.search(r"\bbare ?bones?\b", label, re.I) and re.search(r"\bwith\s+switch(?:es)?\b", label, re.I):
+    if re.search(r"\bbare ?bones?\b", label, re.I) and re.search(r"\b(?:with|incl\.?|including)\s+switch(?:es)?\b", label, re.I):
         return ["switch"]
     return [] if build_type == "barebone" else ["switch", "keycap"]
 
@@ -548,7 +548,7 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     mount = "unspecified"
     if re.search(r"\b(sandwich[- ]mount|stacked acrylic|acrylic layer)\b", low):
         mount = "sandwich"
-    elif re.search(r"\b(gasket|gasket-mount|gasket mount|leaf[- ]spring|rainy\s?75)\b", low):
+    elif re.search(r"\b(gasket|gasket-mount|gasket mount|leaf[- ]spring|rainy\s?75|bridge\s?75|neo(?:60|65|70|75|80(?:v2)?|98|108)|zoom(?:65|75|98|tkl|\s*tkl)|qk(?:65|75|80|100)|evo(?:75|80)|luminkey(?:65|75(?:v2)?))\b", low):
         mount = "gasket"
     elif re.search(r"\b(top[- ]mount|top mount)\b", low):
         mount = "top"
@@ -573,7 +573,7 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     elif re.search(
         r"\b(?:aluminum|aluminium|alu|cnc[- ]?(?:machined|aluminum)?)\s+" + case_word + r"|\bfull[- ](?:aluminum|aluminium)\b|"
         r"\bmetal " + case_word + r"|\ball[- ]metal\b|\bcnc\b|\b(?:aluminum|aluminium)\b.{0,24}\b(?:keyboard|tastatur)\b|"
-        r"\b(?:q[1-9]|neo\d{2}|zoom\d{2}|qk\d{2}|tofu\s*(?:60|65|jr))\b",
+        r"\b(?:q[1-9]|neo\d{2,3}\w*|zoom\s*(?:\d{2}|tkl)|qk\d{2,3}|evo\d{2}|bridge\s?75|luminkey\d{2}\w*|tofu\s*(?:60|65|jr))\b",
         low,
     ):
         material = "aluminum"
@@ -690,11 +690,12 @@ def detect_mount_and_case(title: str, blob: str, variant_labels: list[str] | Non
     ) and not re.search(r"\b(pro|max|ultra)\b", tlow):
         led_orientation = "north"
     elif re.search(
-        r"\b(rainy\s?75|keychron\s+[qv]\d|keychron\s+k\d+\s+(?:pro|max|ultra)|lemokey|"
+        r"\b(rainy\s?75|bridge\s?75|keychron\s+[qv]\d|keychron\s+k\d+\s+(?:pro|max|ultra)|lemokey|"
         r"yunzii\s+(?:c68|c75|c98|b75|b87|b98|b104|al80|al98|x71|x98|if68|if75|if99|ql75|ql108)|"
         r"monsgeek|5075b|mod\s*00[67]|mu01|mineral\s*0[12]|gem\s*01|tac87|"
-        r"tofu6[05]|tofu jr|kbdfans|neo ergo|evo80|qk100|nd75|nd104|zoomtkl|ikki68|sat75|"
-        r"bauer lite|praxis im|idobao|d60lite|paw65|halo75|mochi craft|mkc75)\b",
+        r"tofu6[05]|tofu jr|kbdfans|neo(?:60|65|70|75|80(?:v2)?|98|108|\s+ergo)|evo(?:75|80)|"
+        r"qk(?:65|75|80|100)|nd(?:65|75|104)|zoom(?:65|75|98|tkl|\s*tkl)|luminkey(?:65|75(?:v2)?|98)|"
+        r"dk1-60|ikki68|sat75|bauer lite|praxis im|idobao|d60lite|paw65|halo75|mochi craft|mkc75)\b",
         tlow,
     ):
         led_orientation = "south"
@@ -948,6 +949,73 @@ BOARD_SUBPART_VARIANT_RE = re.compile(
     r"feet|gasket strip|carry case|daughterboard|wrist rest|stabilizer|screw|vorbestellung|pre-?order|add-?on)\b",
     re.I,
 )
+BOARD_ALWAYS_SUBPART_RE = re.compile(
+    r"\b(battery cover|accent pack|black accent|foam only|protector|feet|gasket strip|carry case|"
+    r"daughterboard|wrist rest|stabilizer|screw|vorbestellung|pre-?order|add-?on|other parts?|mounting block)\b",
+    re.I,
+)
+BOARD_PART_FIRST_SEG_RE = re.compile(
+    r"^\s*(?:[\w.+-]+\s+){0,3}?(?:pcb|plate|weight|badge|foam|other parts?|extra parts?|backplates?|back ?plate|"
+    r"internal|dampener|mounting|feet|gasket|daughterboard|battery cover|accent pack|protector|carry case|"
+    r"wrist rest|stabilizer|screw|add-?ons?|keycap set|modular)\b",
+    re.I,
+)
+
+# Iconic enthusiast batch / rolling-drop custom keyboards from our real EU shop cache.
+# Qwertykeys (Neo / QK / Evo) and Meletrix (Zoom / Chilkey) sell in periodic EU proxy drops,
+# so between rounds their real Shopify listings show available=False despite being actively produced.
+# Every entry here is still strictly filtered for mechanical hotswap switches and ANSI/ISO-IT layouts.
+CURATED_BATCH_BOARDS: dict[tuple[str, str], dict[str, Any]] = {
+    # Qwertykeys Neo series
+    ("monacokeys", "15550880186701"): {"layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True},  # Neo80v2
+    ("monacokeys", "10407342309709"): {"layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True},  # Neo80 CU
+    ("monacokeys", "9817502318925"): {"layouts": ["ANSI", "ISO-IT"], "barebone": True},                     # Neo75 CU
+    ("coffeekeys", "10556250325329"): {"title": "Neo75 – 75% Custom Keyboard Kit", "barebone": True},       # Neo75
+    ("monacokeys", "9981655286093"): {"layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True},   # Neo65 CU
+    ("monacokeys", "10236945629517"): {"layouts": ["ANSI", "ISO-IT"], "barebone": True},                    # Neo65 Core Plus
+    ("eloquentclicks", "8658626937170"): {"layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True},  # NEO65
+    ("coffeekeys", "9953238548817"): {"title": "Neo60 CU – 60% Custom Keyboard Kit", "layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True},
+    ("deltakeyco", "9766083789141"): {"layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True},   # Neo60 Core
+    ("monacokeys", "10477889192269"): {"barebone": True},                                                   # Neo98
+    ("monacokeys", "15550881071437"): {"layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True},  # Neo108
+    # Meletrix / Wuque Studio Zoom series
+    ("coffeekeys", "9740114166097"): {"title": "Zoom75 TIGA – 75% Custom Keyboard Kit", "layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True},
+    ("coffeekeys", "9163223925073"): {"title": "Zoom65 V3 – 65% Custom Keyboard Kit", "layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True},
+    ("coffeekeys", "9244102263121"): {"title": "Zoom65 V3 – Special Panda Edition (Barebone Kit)", "layouts": ["ANSI"], "wireless": True, "barebone": True, "drop_bundle_keycaps": True},
+    ("coffeekeys", "9244254142801"): {"title": "Zoom65 V3 – Cupid Collaboration Edition (Barebone Kit)", "layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True, "drop_bundle_keycaps": True},
+    ("coffeekeys", "9245810229585"): {"title": "Zoom65 V3 – Lift Off Collaboration Edition", "layouts": ["ANSI", "ISO-IT"], "wireless": True, "has_knob": True, "assembled_ansi_only": True},
+    ("coffeekeys", "9876540719441"): {"title": "Zoom98 Milky Tea – 98% Barebone Kit", "layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True, "has_knob": False},
+    ("coffeekeys", "9876445987153"): {"title": "Zoom98 Gunmetal Gray – 98% Barebone Kit", "layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True, "has_knob": False},
+    ("coffeekeys", "9876517486929"): {"title": "Zoom98 E-White – 98% Barebone Kit", "layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True, "has_knob": False},
+    ("coffeekeys", "9876528955729"): {"title": "Zoom98 Anodized Black – 98% Barebone Kit", "layouts": ["ANSI", "ISO-IT"], "wireless": True, "barebone": True, "has_knob": False},
+    # Qwertykeys QK & Evo series
+    ("coffeekeys", "10488801263953"): {"title": "QK65 Mk3 – 65% Custom Keyboard Kit", "wireless": True, "barebone": True},
+    ("eloquentclicks", "10202461372754"): {"wireless": True},                                               # Qwertykeys Evo75 (ANSI)
+    ("monacokeys", "9740958105933"): {"wireless": True},                                                    # Evo80 (ANSI US)
+    # Chilkey & Luminkey enthusiast boards
+    ("candykeys", "15463738147160"): {"layouts": ["ISO-IT"], "wireless": True, "barebone": True},           # Chilkey ND75 Barebone (ISO)
+    ("monacokeys", "10359559487821"): {"layouts": ["ANSI", "ISO-IT"], "wireless": True, "has_knob": True},  # Chilkey ND104 (Barebone incl. switches)
+    ("coffeekeys", "9839530049873"): {"layouts": ["ANSI"]},                                                 # LUMINKEY75v2
+    ("coffeekeys", "9839539224913"): {"layouts": ["ANSI"], "wireless": True},                               # LUMINKEY65
+}
+
+
+def is_board_subpart_variant(vtitle: str, price_eur: float, max_price_eur: float) -> bool:
+    """Distinguish standalone spare-part options ('FR4 Plate', 'Weight / Copper', 'Battery Cover')
+    from complete board variants that list their included weight/plate/PCB ('Silver / Brass Weight')."""
+    if BOARD_ALWAYS_SUBPART_RE.search(vtitle) and not re.search(r"\b(case\b|kit\b|barebone|assembled|keyboard)\b", vtitle, re.I):
+        return True
+    if re.search(r"\bkeycap set\b", vtitle, re.I) and not re.search(r"\b(barebone|keyboard|kit)\b", vtitle, re.I):
+        return True
+    first_seg = re.split(r"\s*/\s*", vtitle, maxsplit=1)[0]
+    if BOARD_PART_FIRST_SEG_RE.search(first_seg) and not re.search(r"\b(case\b|kit\b|barebone|assembled|keyboard)\b", vtitle, re.I):
+        # Allow listings where the ONLY variants are full-price PCB choices (e.g. Chilkey ND65 '1.2mm Tri-Mode PCB')
+        if price_eur >= 80.0 and price_eur >= max_price_eur * 0.75 and re.search(r"\bpcb\b", first_seg, re.I):
+            return False
+        return True
+    if max_price_eur >= 120.0 and price_eur < 65.0 and BOARD_SUBPART_VARIANT_RE.search(vtitle):
+        return True
+    return False
 
 # Keycap variants that are *never* a standalone purchase: they are add-ons for a base kit.
 # These always win over "base"/"set" words ("40s / Ortho Base Kit", "NorDeUk Kit (needs Base Kit)").
@@ -996,7 +1064,9 @@ def is_addon_keycap_variant(label: str) -> bool:
     return False
 
 
-def pick_best_variants(item: dict[str, Any], cat: str) -> list[dict[str, Any]]:
+def pick_best_variants(
+    item: dict[str, Any], cat: str, curated_meta: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
     """Return available standalone variants (no upper budget cap; WITHOUT exposing prices).
 
     Drops sub-minimum placeholder/spare prices, variants that cannot be bought on their own
@@ -1008,11 +1078,15 @@ def pick_best_variants(item: dict[str, Any], cat: str) -> list[dict[str, Any]]:
     min_price_eur = 32.0 if cat == "board" else 14.0 if cat == "keycap" else 1.0
     # Modular sets often have small child kits; require a standalone base/full kit.
     modular = re.search(r"\b(gmk|epbt|kat|kam|pbtfans|dcs|swg|keykobo|kkb|kap|dmk|mw|milkyway|deadline)\b", item["title"], re.I)
-    bare = cat == "board" and bool(BAREBONE_RE.search(item["title"]))
+    bare = cat == "board" and (bool(BAREBONE_RE.search(item["title"])) or bool((curated_meta or {}).get("barebone")))
+    allow_oos = bool(curated_meta)
+    all_vars = item.get("variants") or []
+    priced_vars = [float(v.get("price") or 0) * fx for v in all_vars if (allow_oos or v.get("available"))]
+    max_price_eur = max(priced_vars) if priced_vars else 0.0
     valid = []
     seen_titles = set()
-    for v in item.get("variants") or []:
-        if not v.get("available"):
+    for v in all_vars:
+        if not allow_oos and not v.get("available"):
             continue
         price_eur = float(v.get("price") or 0) * fx
         if price_eur < min_price_eur:
@@ -1029,7 +1103,12 @@ def pick_best_variants(item: dict[str, Any], cat: str) -> list[dict[str, Any]]:
                 continue
             if re.search(r"^junior\b", vtitle, re.I) and "hibi" in item["title"].lower():
                 continue  # HIBI JUNIOR is the matching number pad
-            if BOARD_SUBPART_VARIANT_RE.search(vtitle) and not re.search(r"\b(case\b|kit\b|barebone|assembled|keyboard)\b", vtitle, re.I):
+            if is_board_subpart_variant(vtitle, price_eur, max_price_eur):
+                continue
+            if (curated_meta or {}).get("drop_bundle_keycaps") and re.search(r"\+\s*keycaps?\b", vtitle, re.I):
+                continue
+            # Filter impossible QK65 Mk3 shop Cartesian combos ('ISO ... PCB / ... ANSI only')
+            if re.search(r"\biso\b", vtitle, re.I) and re.search(r"\bansi\s+only\b", vtitle, re.I):
                 continue
         if cat == "switch":
             if INCOMPAT_SWITCH_TECH_RE.search(vtitle) or EC_TOKEN_RE.search(vtitle) or SWITCH_PART_ONLY_RE.search(vtitle):
@@ -1221,12 +1300,16 @@ def main() -> None:
             continue
         raw_items = json.loads(Path(fpath).read_text(encoding="utf-8"))
         for item in raw_items:
-            cat = classify_product(item)
+            curated_meta = CURATED_BATCH_BOARDS.get((item.get("vendor_id", ""), str(item.get("source_id", ""))))
+            if curated_meta:
+                cat = "board"
+            else:
+                cat = classify_product(item)
             if not cat:
                 stats_rejected["unclassified_or_excluded"] += 1
                 continue
 
-            valid_variants = pick_best_variants(item, cat)
+            valid_variants = pick_best_variants(item, cat, curated_meta=curated_meta)
             if not valid_variants:
                 stats_rejected[f"oos_or_ineligible:{cat}"] += 1
                 continue
@@ -1237,7 +1320,8 @@ def main() -> None:
                 stats_rejected[f"no_image:{cat}"] += 1
                 continue
 
-            title = re.sub(r"\s*[-–—]\s*restposten\b", "", item["title"], flags=re.I).strip()
+            raw_title = (curated_meta or {}).get("title") or item["title"]
+            title = re.sub(r"\s*[-–—]\s*restposten\b", "", raw_title, flags=re.I).strip()
             norm_title = re.sub(r"[^a-z0-9]+", "", title.lower())
             # Deduplicate identical titles across sister stores (e.g. Akko EU & MonsGeek EU) or within same store
             vendor_group = "akko_monsgeek" if item["vendor_id"] in ("akko_eu", "monsgeek_eu") else item["vendor_id"]
@@ -1246,11 +1330,13 @@ def main() -> None:
                 continue
 
             blob = f"{title} {item.get('product_type', '')} {' '.join(item.get('tags') or [])} {item.get('description', '')}"
-            layouts = detect_layouts(title, blob, cat, item.get("vendor_id", ""), item.get("tags"))
+            layouts = list(curated_meta["layouts"]) if (curated_meta and curated_meta.get("layouts")) else detect_layouts(title, blob, cat, item.get("vendor_id", ""), item.get("tags"))
             if cat in ("board", "keycap"):
                 kept = []
                 for v in valid_variants:
                     effective = v.get("layouts") or layouts
+                    if (curated_meta or {}).get("assembled_ansi_only") and re.search(r"\bassembled\b", v["label"], re.I):
+                        effective = ["ANSI"]
                     if effective:
                         v["layouts"] = effective
                         kept.append(v)
@@ -1300,8 +1386,12 @@ def main() -> None:
             if cat == "board":
                 rec["form_factor"] = detect_form_factor(title, blob)
                 rec.update(detect_mount_and_case(title, blob, [v["label"] for v in valid_variants]))
-                if item.get("product_type") == "Keyboard Kit":
+                if item.get("product_type") == "Keyboard Kit" or (curated_meta and curated_meta.get("barebone")):
                     rec.update(build_type="barebone", barebone_option=True)
+                if curated_meta:
+                    for opt_key in ("wireless", "has_knob"):
+                        if opt_key in curated_meta:
+                            rec[opt_key] = curated_meta[opt_key]
                 rec["included_parts"] = detect_included_parts(rec["build_type"], "")
                 yt = extract_youtube_url(item.get("description"))
                 if yt:
@@ -1337,6 +1427,10 @@ def main() -> None:
                     rec["has_knob"] = valid_variants[0]["has_knob"]
                     for v in valid_variants:
                         v.pop("has_knob", None)
+                if all("included_parts" in v for v in valid_variants) and len({tuple(v["included_parts"]) for v in valid_variants}) == 1:
+                    rec["included_parts"] = list(valid_variants[0]["included_parts"])
+                    for v in valid_variants:
+                        v.pop("included_parts", None)
 
             # NB: free-text shop descriptions are deliberately NOT exported (the UI never shows them and
             # they are the most likely place for a price to sneak into the public catalog).

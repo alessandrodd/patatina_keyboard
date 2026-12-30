@@ -314,6 +314,29 @@ def main() -> None:
     assert len(yunzii_boards) >= 20, f"Too few Yunzii boards: {len(yunzii_boards)}"
     rainy75 = [x for x in items if x["category"] == "board" and "rainy75" in x["title"].lower().replace(" ", "")]
     assert rainy75 and rainy75[0]["led_orientation"] == "south" and rainy75[0]["mount_style"] == "gasket", "Missing/mis-tagged Rainy75"
+    for needle, expected_ff in (
+        ("Neo80v2", "TKL (80%)"),
+        ("Neo80 CU", "TKL (80%)"),
+        ("Neo75 CU", "75%"),
+        ("Neo75 –", "75%"),
+        ("Neo65 CU", "65%"),
+        ("Neo65 Core Plus", "65%"),
+        ("Neo60 CU", "60%"),
+        ("Neo98", "Full / 96%"),
+        ("ZoomTKL Dyna", "TKL (80%)"),
+        ("Zoom75 TIGA", "75%"),
+        ("Zoom65 V3", "65%"),
+        ("Zoom98", "Full / 96%"),
+        ("QK65 Mk3", "65%"),
+        ("EVO75", "75%"),
+        ("Evo80", "TKL (80%)"),
+        ("BRIDGE75", "75%"),
+        ("DK1-60%", "60%"),
+    ):
+        hits = [x for x in items if x["category"] == "board" and needle.lower() in x["title"].lower()]
+        assert hits, f"Expected enthusiast board missing from catalog: {needle}"
+        assert hits[0]["form_factor"] == expected_ff, f"{needle} form factor is {hits[0]['form_factor']}, expected {expected_ff}"
+        assert hits[0]["led_orientation"] == "south", f"{needle} led_orientation is {hits[0]['led_orientation']}, expected south"
     led_counts = Counter(x.get("led_orientation") for x in items if x["category"] == "board")
     assert led_counts["south"] >= 100 and led_counts["north"] >= 5, f"Unexpected LED counts: {led_counts}"
     for st in ("linear", "tactile", "silent", "clicky"):

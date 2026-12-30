@@ -555,17 +555,20 @@ function evaluateBuild() {
 
 function inferVariantTint(variantLabel) {
   const map = [
+    ["milky tea", "#D8C5B2"], ["babypink", "#F6C8D7"], ["dusty rose", "#D9A9B0"],
     ["choco", "#815644"], ["coffee", "#795641"], ["brown", "#86583F"],
     ["nero", "#24262B"], ["schwarz", "#24262B"], ["bianco", "#F2F2F0"],
     ["weiß", "#F2F2F0"], ["blu", "#688EB8"], ["blau", "#688EB8"],
     ["pink", "#F3C3D2"], ["rose", "#EABBC7"], ["sakura", "#F8D1DC"],
-    ["white", "#F2F2F0"], ["silver", "#D5DAE2"], ["cream", "#F1E9D8"],
+    ["white", "#F2F2F0"], ["silver", "#D5DAE2"], ["silber", "#D5DAE2"], ["cream", "#F1E9D8"],
     ["beige", "#E6DFD1"], ["black", "#24262B"], ["carbon", "#2B2D33"],
-    ["grey", "#6E7480"], ["gray", "#6E7480"], ["navy", "#273752"],
+    ["taupe", "#9B9186"], ["grey", "#6E7480"], ["gray", "#6E7480"], ["navy", "#273752"],
+    ["teal", "#3D7B7E"], ["slate", "#5B6E84"], ["aquamarine", "#6BB8BC"],
     ["blue", "#688EB8"], ["green", "#5C7D66"], ["matcha", "#B9CEAB"],
-    ["sage", "#B4C4AC"], ["purple", "#8D73BA"], ["lilac", "#CEBCE8"],
-    ["lavender", "#CBB8E6"], ["red", "#AD4146"], ["burgundy", "#692836"],
-    ["yellow", "#F0D273"], ["clear", "#DCE7F2"], ["frosted", "#DFE8F0"],
+    ["sage", "#B4C4AC"], ["nebula", "#D9CFE6"], ["tyrian", "#70497D"], ["purple", "#8D73BA"],
+    ["lilac", "#CEBCE8"], ["lavender", "#CBB8E6"], ["red", "#AD4146"], ["burgundy", "#692836"],
+    ["sandgold", "#C6B08E"], ["copper", "#B8734B"], ["brass", "#C9A55A"],
+    ["yellow", "#F0D273"], ["orange", "#D9804E"], ["clear", "#DCE7F2"], ["frosted", "#DFE8F0"],
     ["acrylic", "#E0E9F1"], ["wood", "#8E6542"], ["walnut", "#6E4B31"],
   ];
   const segments = String(variantLabel || "").toLowerCase().split(/\s*[\/|,]\s*/);
@@ -842,12 +845,14 @@ function getFilteredItems(strictCompat = appState.strictCompat) {
         item.led_orientation === "south" ? "south-facing south facing" : item.led_orientation === "north" ? "north-facing north facing" : "",
         item.label, ...item.layouts, item.socket_type,
       ].join(" ").toLowerCase();
+      const hayCompact = hay.replace(/[\s\-–—]+/g, "");
+      const qCompact = q.replace(/[\s\-–—]+/g, "");
       if (!words.every((word) => {
         if (item.form_factor && ["60%", "65%", "75%", "80%", "96%"].includes(word)) {
           return item.form_factor.includes(word);
         }
         return hay.includes(word);
-      })) return false;
+      }) && !(qCompact.length >= 3 && hayCompact.includes(qCompact))) return false;
     }
 
     if (cat === "board") {
