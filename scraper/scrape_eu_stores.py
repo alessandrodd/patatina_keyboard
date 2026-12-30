@@ -96,7 +96,7 @@ def _get_json(session: requests.Session, url: str, retries: int = 3) -> tuple[An
                 if attempt + 1 < retries:
                     time.sleep(wait + random.uniform(0.1, 0.5))
                 continue
-            if resp.status_code in (400, 401, 403, 404, 410, 422):
+            if resp.status_code in (400, 401, 402, 403, 404, 410, 422):
                 # Permanent client/auth/challenge error: do not hammer the endpoint
                 raise RuntimeError(f"HTTP {resp.status_code} permanent error ({url})")
             if resp.status_code >= 500:

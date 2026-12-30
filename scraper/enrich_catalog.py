@@ -944,8 +944,11 @@ def classify_product(item: dict[str, Any]) -> str | None:
     #    but NEVER steal complete keyboards whose title mentions included keycaps, e.g. "Nyfboard ... mit PBT Keycaps").
     is_whole_keyboard_title = bool(
         re.search(r"\b(nyfboard|tastatur|tastiera|keyboard|hibi\s+june)\b", tlow)
-        and not re.search(r"\b(keycap|keycaps|tastenkappen|copritasti|keyset)\b\s*(?:set|kit|\(|$)", tlow)
-    ) or (ptlow == "tastatur" and bool(re.search(r"\bmit\b.*\bkeycaps?\b", tlow)))
+        and (
+            bool(re.search(r"\b(?:mit|with)\b.*\bkeycaps?\b", tlow))
+            or not re.search(r"\b(keycap|keycaps|tastenkappen|copritasti|keyset)\b\s*(?:set|kit|\(|$)", tlow)
+        )
+    )
     if not is_whole_keyboard_title and (
         re.search(r"\b(keycap|keycaps|tastenkappen|tastenkappe|copritasti|copritasto|keyset)\b", f"{title} {pt}", re.I)
         or (KEYCAP_RE.search(tlow) and not re.search(r"\b(keyboard|tastatur|tastiera|tastiere|barebone|switch|schalter)\b", tlow))
