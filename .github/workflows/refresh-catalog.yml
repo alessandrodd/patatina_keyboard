@@ -1,0 +1,213 @@
+name: Daily Catalog Refresh
+
+on:
+  schedule:
+    # Daily at 04:17 UTC (off-minute avoids GitHub Actions top-of-hour congestion)
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run scrape, enrich, and verification without committing or deploying"
+        type: boolean
+        default: true
+      min_vendors:
+        description: "Minimum EU stores that must refresh live with in-stock products (1..18)"
+        type: string
+        default: "10"
+      accept_drop:
+        description: "Override drop-ratio regression guards when a store genuinely shrinks"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-catalog-refresh
+  cancel-in-progress: false
+
+jobs:
+  # Job 1: Untrusted external scraping, image palette extraction & validation (strictly read-only!)
+  refresh:
+    name: Scrape, enrich & verify catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      base_sha: ${{ steps.base.outputs.sha }}
+
+    steps:
+      - name: Checkout main (read-only, no persisted credentials)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Record base commit SHA
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "scraper/requirements.txt"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install scraper dependencies
+        run: python3 -m pip install -r scraper/requirements.txt
+
+      - name: Restore raw vendor & palette cache
+        uses: actions/cache/restore@v4
+        with:
+          path: scraper/raw_cache
+          key: raw-cache-v2-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            raw-cache-v2-${{ runner.os }}-
+
+      - name: Scrape EU keyboard stores
+        id: scrape
+        env:
+          MIN_VENDORS: ${{ inputs.min_vendors || '10' }}
+          ACCEPT_DROP: ${{ inputs.accept_drop == true && '--accept-drop' || '' }}
+        run: |
+          python3 scraper/scrape_eu_stores.py \
+            --min-vendors "$MIN_VENDORS" \
+            --require-min-vendors \
+            --workers 4 \
+            $ACCEPT_DROP
+
+      - name: Persist fresh raw cache immediately
+        if: always() && steps.scrape.outputs.any_refreshed == 'true' && inputs.dry_run != true
+        uses: actions/cache/save@v4
+        with:
+          path: scraper/raw_cache
+          key: raw-cache-v2-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Enrich catalog (zero prices, safe thumbnail palettes, vendor fallback)
+        run: python3 scraper/enrich_catalog.py --extract-colors
+
+      - name: Verify catalog integrity, zero prices & JS geometry
+        run: |
+          python3 scripts/verify_catalog.py
+          node scripts/check_geometry.mjs
+          node --check js/app.js
+          node --check js/sound-engine.js
+          node --check js/keyboard-preview.js
+          node --check js/keyboard-preview-3d.js
+
+      - name: Check meaningful diff & regression guard
+        id: diff
+        env:
+          ACCEPT_DROP: ${{ inputs.accept_drop == true && '--accept-drop' || '' }}
+        run: python3 scripts/check_catalog_diff.py $ACCEPT_DROP
+
+      - name: Report scrape summary on failure
+        if: failure()
+        run: python3 scripts/check_catalog_diff.py --summary-only
+
+      - name: Upload validated catalog artifact
+        if: steps.diff.outputs.changed == 'true' && inputs.dry_run != true
+        uses: actions/upload-artifact@v4
+        with:
+          name: validated-catalog
+          path: |
+            data/catalog.json
+            data/catalog_stats.json
+          retention-days: 3
+
+  # Job 2: Minimal write-privileged publish & GitHub Pages reconciliation (main branch only!)
+  publish:
+    name: Publish catalog & reconcile Pages
+    needs: refresh
+    if: >-
+      needs.refresh.result == 'success' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pages: write
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Download validated catalog artifact
+        if: needs.refresh.outputs.changed == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: validated-catalog
+          path: .
+
+      - name: Commit & push updated catalog
+        if: needs.refresh.outputs.changed == 'true'
+        env:
+          BASE_SHA: ${{ needs.refresh.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          REMOTE_SHA="$(git rev-parse HEAD)"
+          if [ "$REMOTE_SHA" != "$BASE_SHA" ]; then
+            echo "main advanced ($BASE_SHA -> $REMOTE_SHA) during scrape; skipping auto-push to avoid clobbering manual changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/catalog.json data/catalog_stats.json
+          if git diff --cached --quiet; then
+            echo "Nothing staged to commit."
+            exit 0
+          fi
+          git commit -m "chore(catalog): daily EU shop refresh"
+          git push origin HEAD:main
+
+      - name: Reconcile legacy GitHub Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TARGET_SHA="$(git rev-parse origin/main 2>/dev/null || git rev-parse HEAD)"
+          PAGES_INFO="$(gh api "repos/${{ github.repository }}/pages/builds/latest" --jq '{status, commit}')"
+          BUILT_SHA="$(echo "$PAGES_INFO" | jq -r '.commit // ""')"
+          BUILT_STATUS="$(echo "$PAGES_INFO" | jq -r '.status // ""')"
+          echo "Pages latest: status=$BUILT_STATUS commit=$BUILT_SHA | target=$TARGET_SHA"
+
+          if [ "$BUILT_SHA" = "$TARGET_SHA" ] && [ "$BUILT_STATUS" = "built" ]; then
+            echo "GitHub Pages is already built for $TARGET_SHA."
+            exit 0
+          fi
+
+          if [ "$BUILT_SHA" != "$TARGET_SHA" ] || [ "$BUILT_STATUS" = "errored" ]; then
+            echo "Requesting GitHub Pages build for $TARGET_SHA..."
+            gh api -X POST "repos/${{ github.repository }}/pages/builds" --jq '{status, url}'
+          fi
+
+          # Poll up to 120s for Pages build completion
+          for i in $(seq 1 24); do
+            sleep 5
+            CUR="$(gh api "repos/${{ github.repository }}/pages/builds/latest" --jq '{status, commit}')"
+            CUR_STATUS="$(echo "$CUR" | jq -r '.status // ""')"
+            CUR_SHA="$(echo "$CUR" | jq -r '.commit // ""')"
+            echo "Poll $i: status=$CUR_STATUS commit=$CUR_SHA"
+            if [ "$CUR_SHA" = "$TARGET_SHA" ] && [ "$CUR_STATUS" = "built" ]; then
+              echo "GitHub Pages successfully built for $TARGET_SHA!"
+              exit 0
+            fi
+            if [ "$CUR_SHA" = "$TARGET_SHA" ] && [ "$CUR_STATUS" = "errored" ]; then
+              echo "ERROR: GitHub Pages build errored for $TARGET_SHA" >&2
+              exit 1
+            fi
+          done
+          echo "WARNING: Pages build still in progress after 120s; next run will reconcile."

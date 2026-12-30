@@ -16,11 +16,13 @@ import concurrent.futures
 import glob
 import io
 import json
+import os
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from PIL import Image
 import requests
@@ -317,14 +319,57 @@ def shopify_thumb_url(url: str) -> str:
     return url
 
 
+ALLOWED_IMAGE_HOSTS = {
+    "cdn.shopify.com",
+    "i0.wp.com",
+    "i1.wp.com",
+    "i2.wp.com",
+    "i3.wp.com",
+    *{v["domain"].lower() for v in VENDORS},
+    *{v["domain"].lower().removeprefix("www.") for v in VENDORS},
+}
+MAX_THUMB_BYTES = 2 * 1024 * 1024  # 2 MB cap per thumbnail
+Image.MAX_IMAGE_PIXELS = 4_000_000  # Protect Pillow from decompression bombs
+
+
+def _is_allowed_image_url(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname:
+            return False
+        host = parts.hostname.lower()
+        return host in ALLOWED_IMAGE_HOSTS or host.endswith(".shopifycdn.net")
+    except Exception:
+        return False
+
+
 def extract_palette_from_image(session: requests.Session, img_url: str) -> dict[str, str] | None:
-    if not img_url:
+    if not img_url or not _is_allowed_image_url(img_url):
         return None
     try:
-        resp = session.get(shopify_thumb_url(img_url), timeout=8, headers={"User-Agent": "Mozilla/5.0"})
-        if resp.status_code != 200 or len(resp.content) < 200:
+        target_url = shopify_thumb_url(img_url)
+        if not _is_allowed_image_url(target_url):
             return None
-        img = Image.open(io.BytesIO(resp.content)).convert("RGB")
+        with session.get(
+            target_url,
+            timeout=8,
+            headers={"User-Agent": "Mozilla/5.0"},
+            allow_redirects=False,
+            stream=True,
+        ) as resp:
+            if resp.status_code != 200:
+                return None
+            chunks = []
+            total = 0
+            for chunk in resp.iter_content(chunk_size=16384):
+                total += len(chunk)
+                if total > MAX_THUMB_BYTES:
+                    return None
+                chunks.append(chunk)
+            content = b"".join(chunks)
+        if len(content) < 200:
+            return None
+        img = Image.open(io.BytesIO(content)).convert("RGB")
         img.thumbnail((80, 80))
         # Crop center 70% to avoid pure white studio background borders
         w, h = img.size
@@ -387,7 +432,8 @@ FOREIGN_LAYOUT_RE = re.compile(
     re.I,
 )
 IT_LAYOUT_RE = re.compile(
-    r"\b(iso[- ]+ita?|ita?[- ]+iso|italy[- ]iso|italian|italiano|italiana|layout it|versione it)\b", re.I
+    r"\b(iso[- ]+ita?|ita?[- ]+iso|italy[- ]iso|italian|italiano|italiana|layout it(?:alia)?|versione it(?:alia)?|base it(?:alia)?)\b",
+    re.I,
 )
 ANSI_RE = re.compile(r"\b(ansi|us[- ]layout|us[- ]ansi|usa)\b", re.I)
 BAREBONE_RE = re.compile(r"\b(bare ?bones?|diy kit|keyboard kit|custom kit|kit)\b", re.I)
@@ -1041,10 +1087,11 @@ NON_EU_WAREHOUSE_RE = re.compile(r"[(（]\s*(?:cn|china)\s*[)）]|\b(?:cn|china)
 USED_VARIANT_RE = re.compile(r"\b(used|secondhand|second[- ]hand|gebraucht|refurb\w*|b-?stock|open[- ]box|damaged)\b", re.I)
 
 # Currency amounts must never reach the public catalog, even inside free text
-AMOUNT = r"\b\d+(?:[.,\s]\d+)*"
-CURRENCY = r"(?:[€$£¥]|\b(?:eur|euros?|usd|gbp|chf|cad|aud|jpy))"
+AMOUNT_NUM = r"\d+(?:[.,\s]\d+)*"
+CURRENCY_CODES = r"(?:eur|euros?|usd|gbp|chf|cad|aud|jpy|pln|sek|dkk|czk)"
+CURRENCY = rf"(?:[€$£¥]|\b{CURRENCY_CODES})"
 CURRENCY_RE = re.compile(
-    rf"(?:{CURRENCY}\s*{AMOUNT}|{AMOUNT}\s*(?:[€$£¥]|(?:eur|euros?|usd|gbp|chf|cad|aud|jpy)\b)|[€$£¥])", re.I
+    rf"(?:{CURRENCY}\s*{AMOUNT_NUM}\b|\b{AMOUNT_NUM}\s*(?:[€$£¥]|{CURRENCY_CODES}\b)|[€$£¥])", re.I
 )
 
 
@@ -1131,9 +1178,9 @@ def pick_best_variants(
             continue
         if cat == "artisan" and NON_ESC_SIZE.search(item["title"] + " " + vtitle):
             continue
-        if vtitle.lower() in seen_titles:
+        if vtitle.casefold() in seen_titles:
             continue
-        seen_titles.add(vtitle.lower())
+        seen_titles.add(vtitle.casefold())
         entry: dict[str, Any] = {
             "label": vtitle,
             "image": v.get("image") or "",
@@ -1287,18 +1334,63 @@ def main() -> None:
     args = parser.parse_args()
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    raw_files = sorted(glob.glob(str(RAW_CACHE_DIR / "*.json")))
+    catalog_path = DATA_DIR / "catalog.json"
 
-    if not any(not f.endswith(("_summary.json", "palette_cache.json")) for f in raw_files):
+    # Load previous committed catalog so any vendor that failed on a cold cache can be carried forward safely
+    prev_items_by_vendor: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    prev_stock_checked_at: str | None = None
+    if catalog_path.exists():
+        try:
+            prev_cat = json.loads(catalog_path.read_text(encoding="utf-8"))
+            prev_stock_checked_at = prev_cat.get("stock_checked_at")
+            for pit in prev_cat.get("items") or []:
+                vid = pit.get("vendor_id")
+                if vid:
+                    prev_items_by_vendor[vid].append(pit)
+        except Exception:
+            prev_items_by_vendor = defaultdict(list)
+
+    summary_path = RAW_CACHE_DIR / "_summary.json"
+    summary: dict[str, Any] = {}
+    if summary_path.exists():
+        try:
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        except Exception:
+            summary = {}
+    vendor_summary_map = summary.get("vendors") or {}
+
+    configured_vendor_ids = [v["id"] for v in VENDORS]
+    if not any((RAW_CACHE_DIR / f"{vid}.json").exists() for vid in configured_vendor_ids) and not prev_items_by_vendor:
         parser.error("No cached products. Run scrape_eu_stores.py first.")
     candidates_by_cat: dict[str, list[dict[str, Any]]] = defaultdict(list)
     seen_keys: set[str] = set()
     stats_rejected = Counter()
+    carried_forward_vendors: list[str] = []
 
-    for fpath in raw_files:
-        if fpath.endswith("_summary.json") or fpath.endswith("palette_cache.json"):
+    for vendor_cfg in VENDORS:
+        vid = vendor_cfg["id"]
+        fpath = RAW_CACHE_DIR / f"{vid}.json"
+        v_status = (vendor_summary_map.get(vid) or {}).get("status")
+        raw_items: list[dict[str, Any]] = []
+        if fpath.exists() and v_status != "error":
+            try:
+                loaded = json.loads(fpath.read_text(encoding="utf-8"))
+                if isinstance(loaded, list):
+                    raw_items = loaded
+            except Exception:
+                raw_items = []
+
+        # Cold-cache resilience: if a configured vendor has no raw file or errored out, carry forward
+        # its previously validated catalog items rather than dropping the entire shop.
+        if not raw_items and prev_items_by_vendor.get(vid):
+            carried_forward_vendors.append(vid)
+            for pit in prev_items_by_vendor[vid]:
+                rec_copy = json.loads(json.dumps(pit))
+                rec_copy["_palette_matched"] = True
+                rec_copy["_score"] = score_item(rec_copy)
+                candidates_by_cat[rec_copy["category"]].append(rec_copy)
             continue
-        raw_items = json.loads(Path(fpath).read_text(encoding="utf-8"))
+
         for item in raw_items:
             curated_meta = CURATED_BATCH_BOARDS.get((item.get("vendor_id", ""), str(item.get("source_id", ""))))
             if curated_meta:
@@ -1314,10 +1406,11 @@ def main() -> None:
                 stats_rejected[f"oos_or_ineligible:{cat}"] += 1
                 continue
 
-            images = [im for im in (item.get("images") or []) if im]
+            images = [im for im in (item.get("images") or []) if isinstance(im, str) and im.startswith("https://") and not re.search(r"\s", im)]
             main_img = images[0] if images else (valid_variants[0].get("image") or "")
-            if not main_img:
-                stats_rejected[f"no_image:{cat}"] += 1
+            item_url = item.get("url") or ""
+            if not main_img or not main_img.startswith("https://") or not item_url.startswith("https://"):
+                stats_rejected[f"no_image_or_bad_url:{cat}"] += 1
                 continue
 
             raw_title = (curated_meta or {}).get("title") or item["title"]
@@ -1440,14 +1533,15 @@ def main() -> None:
 
     # Cap per category while ensuring balanced representation across vendors & themes
     final_items: list[dict[str, Any]] = []
-    for cat, items in candidates_by_cat.items():
+    for cat in sorted(candidates_by_cat.keys()):
+        items = candidates_by_cat[cat]
         cap_count = MAX_ITEMS_PER_CATEGORY.get(cat, 150)
         # Group by vendor and interleave top-scored items so no single store crowds out others
         by_vendor: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for it in items:
             by_vendor[it["vendor_id"]].append(it)
         for vlist in by_vendor.values():
-            vlist.sort(key=lambda x: (-x["_score"], x["title"]))
+            vlist.sort(key=lambda x: (-x["_score"], x["title"], x["id"]))
 
         selected: list[dict[str, Any]] = []
         # First pass: guarantee Yunzii, Keychron Italia, cute/cat/bear, and ISO-IT highlights make it in
@@ -1461,7 +1555,7 @@ def main() -> None:
                 or "ISO-IT" in it["layouts"]
             )
         ]
-        priority.sort(key=lambda x: (-x["_score"], x["title"]))
+        priority.sort(key=lambda x: (-x["_score"], x["title"], x["id"]))
         selected_ids = set()
         for it in priority[: int(cap_count * 0.65)]:
             selected.append(it)
@@ -1486,7 +1580,7 @@ def main() -> None:
                 break
             idx += 1
 
-        selected.sort(key=lambda x: (-x["_score"], x["title"]))
+        selected.sort(key=lambda x: (-x["_score"], x["title"], x["id"]))
         final_items.extend(selected)
 
     if not final_items:
@@ -1501,24 +1595,31 @@ def main() -> None:
             palette_cache = {}
 
     if args.extract_colors:
-        to_fetch = [
-            it for it in final_items
+        to_fetch_urls = sorted({
+            it["image"] for it in final_items
             if it["category"] in ("board", "keycap", "artisan", "deskmat", "cable")
-            and not it["_palette_matched"]
+            and not it.get("_palette_matched")
             and it["image"] not in palette_cache
-        ]
-        print(f"Extracting real color palettes from {len(to_fetch)} product thumbnails...")
-        session = requests.Session()
+        })
+        if to_fetch_urls:
+            print(f"Extracting real color palettes from {len(to_fetch_urls)} product thumbnails...")
+            session = requests.Session()
 
-        def _fetch_one(url: str) -> tuple[str, dict[str, str] | None]:
-            return url, extract_palette_from_image(session, url)
+            def _fetch_one(url: str) -> tuple[str, dict[str, str] | None]:
+                return url, extract_palette_from_image(session, url)
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
-            for url, pal in pool.map(lambda u: _fetch_one(u), [it["image"] for it in to_fetch]):
-                if pal:
-                    palette_cache[url] = pal
+            with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+                for url, pal in pool.map(_fetch_one, to_fetch_urls):
+                    if pal:
+                        palette_cache[url] = pal
 
-        palette_cache_path.write_text(json.dumps(palette_cache), encoding="utf-8")
+        # Prune stale URLs no longer referenced by the active catalog & write atomically
+        active_images = {it["image"] for it in final_items}
+        pruned_cache = {u: pal for u, pal in palette_cache.items() if u in active_images}
+        tmp_pal = palette_cache_path.with_suffix(".json.tmp")
+        tmp_pal.write_text(json.dumps(pruned_cache), encoding="utf-8")
+        os.replace(tmp_pal, palette_cache_path)
+        palette_cache = pruned_cache
 
     # Apply cached image palettes and strip internal fields
     for it in final_items:
@@ -1544,10 +1645,10 @@ def main() -> None:
     cute_items = sum(1 for it in final_items if "cute" in it.get("themes", []) or "cat" in it.get("themes", []) or "bear" in it.get("themes", []))
 
     # Availability is as old as the scrape, however often the catalog is rebuilt from the same cache.
-    summary = json.loads((RAW_CACHE_DIR / "_summary.json").read_text(encoding="utf-8"))
+    stock_checked_at = summary.get("scraped_at") or prev_stock_checked_at or datetime.now(timezone.utc).isoformat()
     catalog = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "stock_checked_at": summary["scraped_at"],
+        "stock_checked_at": stock_checked_at,
         "region": "EU / Germany & Italy",
         "prices_hidden": True,
         "vendor_count": len(vendor_counts),
@@ -1556,15 +1657,18 @@ def main() -> None:
         "items": final_items,
     }
 
-    catalog_path = DATA_DIR / "catalog.json"
-    catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    tmp_cat = catalog_path.with_suffix(".json.tmp")
+    tmp_cat.write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp_cat, catalog_path)
 
     stats = {
         "generated_at": catalog["generated_at"],
+        "stock_checked_at": stock_checked_at,
         "total_items": len(final_items),
         "catalog_size_kb": round(catalog_path.stat().st_size / 1024, 1),
         "by_category": dict(cat_counts),
         "by_vendor": dict(vendor_counts.most_common()),
+        "carried_forward_vendors": carried_forward_vendors,
         "highlights": {
             "ansi_boards": ansi_boards,
             "ansi_keycaps": ansi_keycaps,
@@ -1578,7 +1682,13 @@ def main() -> None:
         },
         "rejected": dict(stats_rejected),
     }
-    (DATA_DIR / "catalog_stats.json").write_text(json.dumps(stats, indent=2, ensure_ascii=False), encoding="utf-8")
+    stats_path = DATA_DIR / "catalog_stats.json"
+    tmp_stats = stats_path.with_suffix(".json.tmp")
+    tmp_stats.write_text(json.dumps(stats, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_stats, stats_path)
+
+    if carried_forward_vendors:
+        print(f"Carried forward {len(carried_forward_vendors)} vendors from previous catalog: {carried_forward_vendors}")
 
     print(f"Wrote {len(final_items)} enriched items to {catalog_path} ({stats['catalog_size_kb']} KB)")
     print("By category:", dict(cat_counts))

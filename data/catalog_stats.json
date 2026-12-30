@@ -1,16 +1,17 @@
 {
-  "generated_at": "2026-12-30T11:11:40.956302+00:00",
+  "generated_at": "2026-12-30T11:36:55.131097+00:00",
+  "stock_checked_at": "2026-12-09T23:36:41.497880+00:00",
   "total_items": 1397,
   "catalog_size_kb": 2074.9,
   "by_category": {
-    "keycap": 349,
-    "wrist_rest": 44,
-    "board": 275,
-    "switch": 386,
     "artisan": 124,
+    "board": 275,
+    "cable": 31,
     "deskmat": 150,
+    "keycap": 349,
     "stabilizer": 38,
-    "cable": 31
+    "switch": 386,
+    "wrist_rest": 44
   },
   "by_vendor": {
     "YUNZII": 232,
@@ -18,17 +19,18 @@
     "Keychron Italia": 148,
     "MonacoKeys": 146,
     "Keychron Germany": 138,
-    "Akko EU": 91,
     "KEYGEM": 91,
+    "Akko EU": 91,
     "Delta Key Co": 82,
     "Eloquent Clicks": 80,
-    "Oblotzky Industries": 64,
     "Nyfter": 64,
+    "Oblotzky Industries": 64,
     "Coffeekeys": 34,
     "MonsGeek EU": 26,
     "splitkb.com": 16,
     "Keyoo Keyboards": 13
   },
+  "carried_forward_vendors": [],
   "highlights": {
     "ansi_boards": 231,
     "ansi_keycaps": 335,
@@ -41,18 +43,18 @@
     "cute_cat_bear_items": 138
   },
   "rejected": {
-    "unclassified_or_excluded": 2983,
     "oos_or_ineligible:switch": 495,
-    "oos_or_ineligible:stabilizer": 23,
-    "oos_or_ineligible:board": 767,
-    "no_image:switch": 2,
     "oos_or_ineligible:keycap": 859,
-    "no_supported_layout:keycap": 24,
-    "oos_or_ineligible:wrist_rest": 24,
-    "oos_or_ineligible:artisan": 44,
+    "unclassified_or_excluded": 2983,
+    "oos_or_ineligible:board": 767,
     "oos_or_ineligible:cable": 15,
     "oos_or_ineligible:deskmat": 102,
+    "oos_or_ineligible:stabilizer": 23,
+    "no_supported_layout:keycap": 24,
     "no_supported_layout:board": 30,
-    "no_image:wrist_rest": 1
+    "oos_or_ineligible:artisan": 44,
+    "oos_or_ineligible:wrist_rest": 24,
+    "no_image_or_bad_url:wrist_rest": 1,
+    "no_image_or_bad_url:switch": 2
   }
 }

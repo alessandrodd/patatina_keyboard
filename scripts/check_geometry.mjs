@@ -121,11 +121,22 @@ assert.equal(resolveBoardArchetype({ title: "YUNZII B87 Matcha Heart QMK/VIA Cus
 assert.equal(resolveBoardArchetype({ title: "Keychron K3 Pro", profile_height: "low" }), "low_slim");
 assert.equal(resolveBoardArchetype(null), "high_wedge");
 
-// Real catalog fixtures (Astra 6.3 M7)
-assert.equal(resolveBoardArchetype(byTitle("MonsGeek M6")), "alice_ergo");
-assert.equal(resolveBoardArchetype(byTitle("TOFU Jr")), "high_wedge");
-assert.equal(resolveBoardArchetype(byTitle("YUNZII B98 PRO")), "high_wedge");
-assert.equal(byTitle("YUNZII B98 PRO").has_knob, true);
-assert.equal(byTitle("YUNZII B104").has_knob, true);
+// Deterministic synthetic fixtures (never affected by live shop sell-outs)
+assert.equal(resolveBoardArchetype({ title: "MonsGeek M6", form_factor: "Alice / Split" }), "alice_ergo");
+assert.equal(resolveBoardArchetype({ title: "TOFU Jr", material: "aluminum", translucent: false }), "high_wedge");
+assert.equal(resolveBoardArchetype({ title: "YUNZII B98 PRO", has_knob: true }), "high_wedge");
+
+// Real catalog checks whenever those boards are in stock
+const m6 = byTitle("MonsGeek M6");
+if (m6) assert.equal(resolveBoardArchetype(m6), "alice_ergo");
+const tofuJr = byTitle("TOFU Jr");
+if (tofuJr) assert.equal(resolveBoardArchetype(tofuJr), "high_wedge");
+const b98 = byTitle("YUNZII B98 PRO");
+if (b98) {
+  assert.equal(resolveBoardArchetype(b98), "high_wedge");
+  assert.equal(b98.has_knob, true);
+}
+const b104 = byTitle("YUNZII B104");
+if (b104) assert.equal(b104.has_knob, true);
 
 console.log("Geometry, legends, navigation, key sounds, 3D archetypes and 3D framing OK");
