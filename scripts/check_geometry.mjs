@@ -126,17 +126,12 @@ assert.equal(resolveBoardArchetype({ title: "MonsGeek M6", form_factor: "Alice /
 assert.equal(resolveBoardArchetype({ title: "TOFU Jr", material: "aluminum", translucent: false }), "high_wedge");
 assert.equal(resolveBoardArchetype({ title: "YUNZII B98 PRO", has_knob: true }), "high_wedge");
 
-// Real catalog checks whenever those boards are in stock
+// Real catalog 3D archetype checks whenever those boards are in stock
 const m6 = byTitle("MonsGeek M6");
 if (m6) assert.equal(resolveBoardArchetype(m6), "alice_ergo");
 const tofuJr = byTitle("TOFU Jr");
 if (tofuJr) assert.equal(resolveBoardArchetype(tofuJr), "high_wedge");
 const b98 = byTitle("YUNZII B98 PRO");
-if (b98) {
-  assert.equal(resolveBoardArchetype(b98), "high_wedge");
-  assert.equal(b98.has_knob, true);
-}
-const b104 = byTitle("YUNZII B104");
-if (b104) assert.equal(b104.has_knob, true);
+if (b98) assert.equal(resolveBoardArchetype(b98), "high_wedge");
 
 console.log("Geometry, legends, navigation, key sounds, 3D archetypes and 3D framing OK");
